@@ -73,9 +73,7 @@ def test_exhaustive_mode_screens_every_enumerated_topology() -> None:
 
 def test_feasibility_filter_reduces_the_work_without_losing_the_truth() -> None:
     data = _semicircle(noise=0.0, points=10)
-    filtered = discover(
-        data, pool=("R", "C"), mode="exhaustive", exhaustive_limit=3, seed=0
-    )
+    filtered = discover(data, pool=("R", "C"), mode="exhaustive", exhaustive_limit=3, seed=0)
     unfiltered = discover(
         data,
         pool=("R", "C"),
@@ -123,9 +121,7 @@ def test_the_front_reports_a_fit_quality_a_reader_can_judge() -> None:
     summary, in the CSV and on the wire row, which are three places it could drift apart.
     """
     spectrum = _semicircle(points=10)
-    result = discover(
-        spectrum, pool=("R", "C"), mode="exhaustive", exhaustive_limit=3, seed=0
-    )
+    result = discover(spectrum, pool=("R", "C"), mode="exhaustive", exhaustive_limit=3, seed=0)
     best = result.pareto[0]
     assert best.relative_error == relative_error(best.result.z_model, spectrum)
     assert 0.0 < best.relative_error < 1.0
@@ -195,9 +191,7 @@ def test_a_search_that_evaluated_nothing_says_so_instead_of_claiming_coverage() 
         noise=0.01,
         seed=0,
     )
-    result = discover(
-        inductive, pool=("R", "C"), mode="exhaustive", exhaustive_limit=3, seed=0
-    )
+    result = discover(inductive, pool=("R", "C"), mode="exhaustive", exhaustive_limit=3, seed=0)
     assert result.n_evaluated == 0
     assert result.candidates == []
     assert "no topology was evaluated at all" in result.completeness()
@@ -207,8 +201,14 @@ def test_a_search_that_evaluated_nothing_says_so_instead_of_claiming_coverage() 
 def test_a_second_stage_that_was_stopped_says_the_front_is_partial() -> None:
     """A complete screen does not make a half-refitted shortlist look like a finished report."""
     finished = DiscoveryResult(
-        candidates=[], pareto=[], n_evaluated=41, generations=0, elapsed_s=1.0,
-        pool=("R", "C"), mode="exhaustive", complete_up_to=3,
+        candidates=[],
+        pareto=[],
+        n_evaluated=41,
+        generations=0,
+        elapsed_s=1.0,
+        pool=("R", "C"),
+        mode="exhaustive",
+        complete_up_to=3,
     )
     stopped = replace(finished, refit_progress=(8, 37))
 
@@ -571,21 +571,28 @@ def test_screen_plan_matches_the_in_process_screen() -> None:
     """Driving the plan by hand reproduces what discover's own sequential driver produces."""
     spectrum = _semicircle(noise=0.0, points=8)
     texts = [
-        Circuit(node).to_string()
-        for n in (1, 2, 3)
-        for node in enumerate_topologies(("R", "C"), n)
+        Circuit(node).to_string() for n in (1, 2, 3) for node in enumerate_topologies(("R", "C"), n)
     ]
 
     def cost_of(text: str) -> float:
         return _screen_one(
-            ScreenTask(text, math.inf), spectrum, weighting="modulus", seed=0,
+            ScreenTask(text, math.inf),
+            spectrum,
+            weighting="modulus",
+            seed=0,
             budget=SCREEN_BUDGET,
         )
 
     driven, _ = _drive(screen_plan(texts, chunk=1), cost_of)
     reference = _screen_all(
-        texts, spectrum, weighting="modulus", seed=0, executor=None,
-        on_progress=None, time_limit=None, started=0.0,
+        texts,
+        spectrum,
+        weighting="modulus",
+        seed=0,
+        executor=None,
+        on_progress=None,
+        time_limit=None,
+        started=0.0,
     )
     assert [text for _, text in driven] == [text for _, text in reference]
 

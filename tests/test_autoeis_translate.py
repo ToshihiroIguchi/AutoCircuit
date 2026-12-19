@@ -150,7 +150,10 @@ def test_numerical_round_trip_series_with_one_cpe_parallel_block() -> None:
     circuit = Circuit.parse(text)
     z_translated = circuit.impedance(omega, circuit.values_array(params))
     z_reference = _autoeis_impedance_series_with_one_cpe_parallel_block(
-        omega, autoeis_params["R1"], autoeis_params["P2w"], autoeis_params["P2n"],
+        omega,
+        autoeis_params["R1"],
+        autoeis_params["P2w"],
+        autoeis_params["P2n"],
         autoeis_params["R3"],
     )
     assert_allclose(z_translated, z_reference, rtol=1e-12)
@@ -158,7 +161,14 @@ def test_numerical_round_trip_series_with_one_cpe_parallel_block() -> None:
 
 def _autoeis_impedance_nested_example(
     omega: Float,
-    p1w: float, p1n: float, l2: float, r3: float, l4: float, r5: float, r6: float, r7: float,
+    p1w: float,
+    p1n: float,
+    l2: float,
+    r3: float,
+    l4: float,
+    r5: float,
+    r6: float,
+    r7: float,
 ) -> Float:
     """Hand-assembled impedance of AutoEIS's ``[[P1-L2,R3]-[L4,R5],R6]-R7``.
 
@@ -178,8 +188,14 @@ def _autoeis_impedance_nested_example(
 
 def test_numerical_round_trip_nested_example() -> None:
     autoeis_params = {
-        "P1w": 1.0e-5, "P1n": 0.8, "L2": 1.0e-3, "R3": 50.0,
-        "L4": 2.0e-3, "R5": 80.0, "R6": 30.0, "R7": 10.0,
+        "P1w": 1.0e-5,
+        "P1n": 0.8,
+        "L2": 1.0e-3,
+        "R3": 50.0,
+        "L4": 2.0e-3,
+        "R5": 80.0,
+        "R6": 30.0,
+        "R7": 10.0,
     }
     text, params = to_autocircuit("[[P1-L2,R3]-[L4,R5],R6]-R7", autoeis_params)
 
@@ -188,8 +204,14 @@ def test_numerical_round_trip_nested_example() -> None:
     z_translated = circuit.impedance(omega, circuit.values_array(params))
     z_reference = _autoeis_impedance_nested_example(
         omega,
-        autoeis_params["P1w"], autoeis_params["P1n"], autoeis_params["L2"], autoeis_params["R3"],
-        autoeis_params["L4"], autoeis_params["R5"], autoeis_params["R6"], autoeis_params["R7"],
+        autoeis_params["P1w"],
+        autoeis_params["P1n"],
+        autoeis_params["L2"],
+        autoeis_params["R3"],
+        autoeis_params["L4"],
+        autoeis_params["R5"],
+        autoeis_params["R6"],
+        autoeis_params["R7"],
     )
     assert_allclose(z_translated, z_reference, rtol=1e-12)
 

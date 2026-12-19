@@ -109,9 +109,9 @@ class Circuit:
     def __init__(self, root: Node) -> None:
         explicit = {leaf.label for leaf in _walk(root) if leaf.label}
         duplicates = [
-            label for label, count in Counter(
-                leaf.label for leaf in _walk(root) if leaf.label
-            ).items() if count > 1
+            label
+            for label, count in Counter(leaf.label for leaf in _walk(root) if leaf.label).items()
+            if count > 1
         ]
         if duplicates:
             raise CircuitError(f"duplicate element labels: {', '.join(sorted(duplicates))}")
@@ -192,15 +192,11 @@ class Circuit:
         vals = np.asarray(values, dtype=np.float64)
         if vals.ndim == 2:
             if vals.shape[0] != self.n_params:
-                raise CircuitError(
-                    f"expected {self.n_params} parameter rows, got {vals.shape[0]}"
-                )
+                raise CircuitError(f"expected {self.n_params} parameter rows, got {vals.shape[0]}")
             omega = omega[np.newaxis, :]
             vals = vals[:, :, np.newaxis]
         elif vals.shape != (self.n_params,):
-            raise CircuitError(
-                f"expected {self.n_params} parameter values, got {vals.size}"
-            )
+            raise CircuitError(f"expected {self.n_params} parameter values, got {vals.size}")
         cursor = [0]
         with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
             return _evaluate(self.root, omega, vals, cursor)
@@ -215,9 +211,9 @@ class Circuit:
                 hi.append(b)
         return np.array(lo, dtype=np.float64), np.array(hi, dtype=np.float64)
 
-    def bounds_for(self, spectrum: Spectrum, margin_decades: float = 3.0) -> tuple[
-        NDArray[np.float64], NDArray[np.float64]
-    ]:
+    def bounds_for(
+        self, spectrum: Spectrum, margin_decades: float = 3.0
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """Convenience wrapper deriving bounds straight from a spectrum."""
         ctx = BoundsContext.from_data(spectrum.omega, spectrum.z, margin_decades)
         return self.bounds(ctx)

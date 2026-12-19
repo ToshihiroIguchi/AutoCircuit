@@ -246,18 +246,14 @@ def simulated(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Run]:
     runs = {}
     for case in CASES:
         circuit = Circuit.parse(case.dsl)
-        netlist = to_netlist(
-            circuit, case.params, f_min=case.f_min, f_max=case.f_max, name="DUT"
-        )
+        netlist = to_netlist(circuit, case.params, f_min=case.f_min, f_max=case.f_max, name="DUT")
         work = tmp_path_factory.mktemp(case.name)
         runs[case.name] = _run_ac(netlist, case.f_min, case.f_max, work)
     return runs
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)
-def test_ngspice_reproduces_the_exported_netlist(
-    case: Case, simulated: dict[str, Run]
-) -> None:
+def test_ngspice_reproduces_the_exported_netlist(case: Case, simulated: dict[str, Run]) -> None:
     """A real simulator must compute what the netlist says, to the last digit that matters."""
     run = simulated[case.name]
     z_engine = netlist_impedance(run.netlist, 2 * np.pi * run.frequency)

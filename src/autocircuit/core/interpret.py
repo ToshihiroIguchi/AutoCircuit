@@ -429,9 +429,7 @@ def modes_of(
         for leaf, sl in zip(circuit.leaves, circuit.slices().values(), strict=True)
     }
     num, den = _rational(circuit.root, params, w_ref, z_ref)
-    zeros, poles = _cancel(
-        _cluster_roots(_roots(num)), _cluster_roots(_roots(den))
-    )
+    zeros, poles = _cancel(_cluster_roots(_roots(num)), _cluster_roots(_roots(den)))
     pole_modes, unstable_p = _modes_from_roots(poles, "pole", w_ref)
     zero_modes, unstable_z = _modes_from_roots(zeros, "zero", w_ref)
     return tuple(pole_modes + zero_modes), True, unstable_p or unstable_z

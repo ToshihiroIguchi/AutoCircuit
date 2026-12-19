@@ -649,9 +649,7 @@ def test_edit_preserves_labels_of_elements_that_survive_it() -> None:
     """Editing "C1-R1" must go on calling the resistor "R1" so that its previous parameter
     values (or a fixed override keyed by that name) stay valid after the edit.
     """
-    response = _call(
-        "edit", circuit="C1-R1", path=[1], action="series", code="L", position="after"
-    )
+    response = _call("edit", circuit="C1-R1", path=[1], action="series", code="L", position="after")
     assert response["ok"] is True
     result = response["result"]
     assert result["circuit"] == "C1-R1-L1"
@@ -740,12 +738,14 @@ def test_preview_with_explicit_values_overrides_only_the_named_parameter() -> No
     z_model = decode_complex_array(response["result"]["z_model"])
     assert np.array_equal(z_model, expected_z)
     # Only R1.R was overridden; C1.C and L1.L still show the search_space start.
-    assert decode_float(response["result"]["values"]["C1.C"]) == start[
-        circuit.param_names.index("C1.C")
-    ]
-    assert decode_float(response["result"]["values"]["L1.L"]) == start[
-        circuit.param_names.index("L1.L")
-    ]
+    assert (
+        decode_float(response["result"]["values"]["C1.C"])
+        == start[circuit.param_names.index("C1.C")]
+    )
+    assert (
+        decode_float(response["result"]["values"]["L1.L"])
+        == start[circuit.param_names.index("L1.L")]
+    )
     assert decode_float(response["result"]["values"]["R1.R"]) == 0.5
 
 
@@ -802,9 +802,7 @@ def test_edit_replace_aimed_at_a_parallel_block_returns_an_error_response() -> N
 
 def test_preview_with_a_value_for_an_unknown_parameter_returns_an_error_response() -> None:
     spectrum = simulate("R1-C1", log_frequencies(1.0, 1e6, 5), {"R1.R": 10.0, "C1.C": 1e-6})
-    response = _call(
-        "preview", circuit="R1-C1", spectrum=spectrum.to_wire(), values={"R9.R": 1.0}
-    )
+    response = _call("preview", circuit="R1-C1", spectrum=spectrum.to_wire(), values={"R9.R": 1.0})
     assert response["ok"] is False
     assert response["error"]["type"] == "ValueError"
     assert "R9.R" in response["error"]["message"]
@@ -953,9 +951,7 @@ def test_export_of_a_manual_fit_model_csv_is_the_file_the_cli_writes() -> None:
     )
     result = core_fit(Circuit.parse("R1-C1"), spectrum, restarts=2, seed=0)
 
-    response = _call(
-        "export", kind="model-csv", fit=result.to_wire(), spectrum=spectrum.to_wire()
-    )
+    response = _call("export", kind="model-csv", fit=result.to_wire(), spectrum=spectrum.to_wire())
     assert response["ok"] is True
     artifact = response["result"]
     assert artifact["filename"] == "autocircuit-fit-model.csv"
@@ -968,9 +964,7 @@ def test_export_of_a_manual_fit_model_csv_is_the_file_the_cli_writes() -> None:
 def test_an_unknown_export_kind_is_an_error_response() -> None:
     spectrum = simulate("R1-C1", log_frequencies(1e1, 1e5, 4), {"R1.R": 40.0, "C1.C": 2e-7})
     result = core_fit(Circuit.parse("R1-C1"), spectrum, restarts=1, seed=0)
-    response = _call(
-        "export", kind="postscript", fit=result.to_wire(), spectrum=spectrum.to_wire()
-    )
+    response = _call("export", kind="postscript", fit=result.to_wire(), spectrum=spectrum.to_wire())
     assert response["ok"] is False
     assert "unknown export kind" in response["error"]["message"]
 

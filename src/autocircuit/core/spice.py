@@ -86,9 +86,7 @@ class Ladder:
         return z
 
 
-def _design_columns(
-    omega: Float, tau: Float, form: Literal["rc", "rl"]
-) -> tuple[Complex, int]:
+def _design_columns(omega: Float, tau: Float, form: Literal["rc", "rl"]) -> tuple[Complex, int]:
     """Basis functions of the Foster form; returns the matrix and the reactive column index."""
     columns: list[Complex] = [np.ones_like(omega, dtype=np.complex128)]
     if form == "rc":
@@ -131,9 +129,7 @@ def synthesize_ladder(
         raise ValueError("require 0 < f_min < f_max")
 
     margin = 10.0**BAND_MARGIN_DECADES
-    omega = 2.0 * np.pi * np.logspace(
-        math.log10(f_min), math.log10(f_max), SYNTHESIS_POINTS
-    )
+    omega = 2.0 * np.pi * np.logspace(math.log10(f_min), math.log10(f_max), SYNTHESIS_POINTS)
     target = impedance(omega)
     weight = 1.0 / np.abs(target)
 
@@ -209,8 +205,15 @@ def _fmt(value: float) -> str:
 class _NetlistBuilder:
     """Walks the circuit tree, allocating nodes and emitting device lines."""
 
-    def __init__(self, circuit: Circuit, values: Float, f_min: float, f_max: float,
-                 error_target: float, max_sections: int) -> None:
+    def __init__(
+        self,
+        circuit: Circuit,
+        values: Float,
+        f_min: float,
+        f_max: float,
+        error_target: float,
+        max_sections: int,
+    ) -> None:
         self.circuit = circuit
         self.values = values
         self.f_min = f_min
@@ -258,9 +261,7 @@ class _NetlistBuilder:
 
         form: Literal["rc", "rl"] = "rc" if element.spice_form == "rc" else "rl"
 
-        def _impedance(
-            w: Float, e: elements.Element = element, v: Float = values
-        ) -> Complex:
+        def _impedance(w: Float, e: elements.Element = element, v: Float = values) -> Complex:
             return e.impedance(w, v)
 
         ladder = synthesize_ladder(
@@ -296,7 +297,8 @@ class _NetlistBuilder:
         if ladder.reactive_series > 0.0:
             terminal = self.new_node()
             prefix, value = (
-                ("C", ladder.reactive_series) if ladder.form == "rc"
+                ("C", ladder.reactive_series)
+                if ladder.form == "rc"
                 else ("L", ladder.reactive_series)
             )
             self.lines.append(f"{prefix}_{label}_s {previous} {terminal} {_fmt(value)}")
@@ -375,7 +377,8 @@ def to_netlist(
         The netlist text.
     """
     array = (
-        circuit.values_array(values) if isinstance(values, dict)
+        circuit.values_array(values)
+        if isinstance(values, dict)
         else np.asarray(values, dtype=np.float64)
     )
     builder = _NetlistBuilder(circuit, array, f_min, f_max, error_target, max_sections)

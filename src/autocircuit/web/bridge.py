@@ -187,8 +187,7 @@ def _op_preview(payload: dict[str, Any]) -> dict[str, Any]:
         "circuit": circuit.to_string(),
         "z_model": encode_complex_array(z_model),
         "values": {
-            name: encode_float(value)
-            for name, value in circuit.values_dict(values).items()
+            name: encode_float(value) for name, value in circuit.values_dict(values).items()
         },
         "relative_error": encode_float(relative_error(z_model, spectrum)),
     }
@@ -322,17 +321,14 @@ def _op_discover_start(payload: dict[str, Any]) -> dict[str, Any]:
     requested = payload.get("pool")
     if isinstance(requested, str):
         if requested != "auto":
-            raise ValueError(
-                f"pool must be a list of element codes or \"auto\", not {requested!r}"
-            )
+            raise ValueError(f'pool must be a list of element codes or "auto", not {requested!r}')
         requested = None
     started = job.DiscoveryJob(
         Spectrum.from_wire(payload["spectrum"]),
         pool=None if not requested else tuple(requested),
         skeleton=payload.get("skeleton"),
         exhaustive_limit=(
-            None if payload.get("exhaustive_limit") is None
-            else int(payload["exhaustive_limit"])
+            None if payload.get("exhaustive_limit") is None else int(payload["exhaustive_limit"])
         ),
         exhaustive_min=int(payload.get("exhaustive_min", 1)),
         max_candidates=int(payload.get("max_candidates", 20_000)),
@@ -341,9 +337,7 @@ def _op_discover_start(payload: dict[str, Any]) -> dict[str, Any]:
         seed=int(payload.get("seed", 0)),
         criterion=job.cast_criterion(payload.get("criterion", DEFAULT_CRITERION)),
         final_restarts=int(payload.get("restarts", 5)),
-        n_refine=(
-            None if payload.get("n_refine") is None else int(payload["n_refine"])
-        ),
+        n_refine=(None if payload.get("n_refine") is None else int(payload["n_refine"])),
         max_elements=int(payload.get("max_elements", job.DEFAULT_MAX_ELEMENTS)),
         growth_width=int(payload.get("growth_width", job.GROWTH_DEFAULT)),
         screen_chunk=int(payload.get("screen_chunk", job.SCREEN_CHUNK)),
@@ -373,7 +367,8 @@ def _op_discover_screen(payload: dict[str, Any]) -> dict[str, Any]:
     tasks = running.next_screen()
     return {
         "tasks": (
-            None if tasks is None
+            None
+            if tasks is None
             else [[text, job.to_wire_cost(abandon)] for text, abandon in tasks]
         ),
         # The enumeration's own numerator/denominator, growth excluded: growth generates
@@ -415,8 +410,7 @@ def _op_discover_refit(payload: dict[str, Any]) -> dict[str, Any]:
     tasks = running.next_refit()
     return {
         "tasks": (
-            None if tasks is None
-            else [[text, restarts, seed] for text, restarts, seed in tasks]
+            None if tasks is None else [[text, restarts, seed] for text, restarts, seed in tasks]
         ),
         "refitted": running.refitted,
         "shortlisted": running.shortlisted,
@@ -458,13 +452,25 @@ def _op_discover_evolve(payload: dict[str, Any]) -> dict[str, Any]:
     tasks = running.next_evolve()
     return {
         "tasks": (
-            None if tasks is None
+            None
+            if tasks is None
             else [
                 # `warm_accept` ships as `math.inf` by default (WARM_ACCEPT_FACTOR), unlike
                 # `reference`, which is a real cost or `None` and therefore already JSON-safe.
                 # A `None` slot (nothing left to propose there) passes straight through.
-                None if t is None else [
-                    t[0], t[1], t[2], t[3], job.to_wire_cost(t[4]), t[5], t[6], t[7], t[8], t[9],
+                None
+                if t is None
+                else [
+                    t[0],
+                    t[1],
+                    t[2],
+                    t[3],
+                    job.to_wire_cost(t[4]),
+                    t[5],
+                    t[6],
+                    t[7],
+                    t[8],
+                    t[9],
                 ]
                 for t in tasks
             ]
@@ -581,7 +587,8 @@ def _op_excluded_screen(payload: dict[str, Any]) -> dict[str, Any]:
     tasks = running.next_batch()
     return {
         "tasks": (
-            None if tasks is None
+            None
+            if tasks is None
             else [[text, job.to_wire_cost(abandon)] for text, abandon in tasks]
         ),
         "screened": running.screened,
@@ -653,9 +660,7 @@ def _op_export(payload: dict[str, Any]) -> dict[str, Any]:
         top=None if top is None else int(top),
         # The pass is included in the file only if one was actually run: an absent key and an
         # empty result mean different things here, as they do everywhere a skeleton is involved.
-        excluded=(
-            None if excluded is None else job.current_excluded(str(excluded)).report()
-        ),
+        excluded=(None if excluded is None else job.current_excluded(str(excluded)).report()),
         circuit=payload.get("circuit"),
         name=name,
         error_target=error_target,

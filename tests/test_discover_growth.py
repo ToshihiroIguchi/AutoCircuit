@@ -55,9 +55,7 @@ def _drive(plan, cost_of):
 def test_growth_only_proposes_topologies_one_element_larger() -> None:
     scored = [(1.0, "R1"), (0.5, "p(R1,C1)"), (0.4, "R1-C1")]
     produced = _drive(
-        growth_plan(
-            scored, pool=("R", "C"), start_size=2, max_elements=3, n_data=40, width=2
-        ),
+        growth_plan(scored, pool=("R", "C"), start_size=2, max_elements=3, n_data=40, width=2),
         lambda text: 0.1,
     )
     assert produced
@@ -73,9 +71,7 @@ def test_growth_never_re_screens_what_the_exhaustive_stage_already_saw() -> None
     """
     scored = [(1.0, "R1"), (0.5, "C1"), (0.4, "R1-C1"), (0.3, "p(R1,C1)")]
     produced = _drive(
-        growth_plan(
-            scored, pool=("R", "C"), start_size=2, max_elements=3, n_data=40, width=2
-        ),
+        growth_plan(scored, pool=("R", "C"), start_size=2, max_elements=3, n_data=40, width=2),
         lambda text: 0.1,
     )
     already = {text for _cost, text in scored}
@@ -87,9 +83,7 @@ def test_growth_extends_the_best_of_the_level_and_not_the_first() -> None:
     """The beam is ranked by the screening score, so a cheap parent is the one extended."""
     scored = [(9.0, "R1-C1"), (1e-6, "p(R1,C1)")]
     produced = _drive(
-        growth_plan(
-            scored, pool=("R",), start_size=2, max_elements=3, n_data=40, width=1
-        ),
+        growth_plan(scored, pool=("R",), start_size=2, max_elements=3, n_data=40, width=1),
         lambda text: 0.1,
     )
     # Every child must contain the good parent's structure, i.e. a parallel R-C somewhere.
@@ -100,9 +94,7 @@ def test_growth_extends_the_best_of_the_level_and_not_the_first() -> None:
 def test_growth_stops_when_a_level_yields_nothing_new() -> None:
     """A pool of one element and a start size the insertions cannot exceed ends the stage."""
     produced = _drive(
-        growth_plan(
-            [(1.0, "R1")], pool=("R",), start_size=1, max_elements=2, n_data=40, width=1
-        ),
+        growth_plan([(1.0, "R1")], pool=("R",), start_size=1, max_elements=2, n_data=40, width=1),
         lambda text: 0.1,
     )
     # `R1-R2` and `p(R1,R2)` both simplify back to a single resistor, so there is no level 2.
@@ -312,14 +304,24 @@ def test_growth_finds_a_truth_the_exhaustive_limit_excludes() -> None:
     truth = Circuit.parse("R1-p(R2,C1)-p(R3,C2)").canonical_form()
 
     flat = discover(
-        data, pool=("R", "C"), mode="exhaustive", exhaustive_limit=4,
-        growth_width=0, max_elements=6, seed=0,
+        data,
+        pool=("R", "C"),
+        mode="exhaustive",
+        exhaustive_limit=4,
+        growth_width=0,
+        max_elements=6,
+        seed=0,
     )
     assert truth not in {c.circuit.canonical_form() for c in flat.candidates}
 
     grown = discover(
-        data, pool=("R", "C"), mode="exhaustive", exhaustive_limit=4,
-        growth_width=GROWTH_WIDTH, max_elements=6, seed=0,
+        data,
+        pool=("R", "C"),
+        mode="exhaustive",
+        exhaustive_limit=4,
+        growth_width=GROWTH_WIDTH,
+        max_elements=6,
+        seed=0,
     )
     found = {c.circuit.canonical_form() for c in grown.candidates}
     assert truth in found, "the growth stage did not reach the five-element truth"
@@ -386,10 +388,7 @@ def test_the_browser_grows_the_same_way_the_command_line_does() -> None:
         if tasks is None:
             break
         driven.submit_refit(
-            [
-                _full_fit(text, data, "modulus", restarts, seed)
-                for text, restarts, seed in tasks
-            ]
+            [_full_fit(text, data, "modulus", restarts, seed) for text, restarts, seed in tasks]
         )
     # The best exhaustive-plus-growth fit can still look underfit, in which case
     # `discover(mode="auto")` -- what this comparison now has to use, since this job always
@@ -414,10 +413,7 @@ def test_the_browser_grows_the_same_way_the_command_line_does() -> None:
             if tasks is None:
                 break
             driven.submit_refit(
-                [
-                    _full_fit(text, data, "modulus", restarts, seed)
-                    for text, restarts, seed in tasks
-                ]
+                [_full_fit(text, data, "modulus", restarts, seed) for text, restarts, seed in tasks]
             )
     report = driven.report()
 

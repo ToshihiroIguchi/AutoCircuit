@@ -56,9 +56,8 @@ def test_bare_zpp_is_im_z_as_is() -> None:
 def test_explicit_minus_imag_header_is_negated(tmp_path: Path, header: str) -> None:
     path = tmp_path / "neg.csv"
     path.write_text(
-        f"Frequency,Re(Z),{header}\n" + "\n".join(
-            f"{f},{r},{-i}" for f, r, i in zip(FREQS, RE, IM, strict=True)
-        ),
+        f"Frequency,Re(Z),{header}\n"
+        + "\n".join(f"{f},{r},{-i}" for f, r, i in zip(FREQS, RE, IM, strict=True)),
         encoding="utf-8",
     )
     spec = generic_csv.read(path)

@@ -136,7 +136,8 @@ def read(path: str | Path, **hints: Any) -> Spectrum:
 
     _base0, header_freq_spec = _trace_unit(header_freq_cell)
     header_freq_mult = (
-        header_freq_spec.mult if header_freq_spec is not None and header_freq_spec.kind == "freq"
+        header_freq_spec.mult
+        if header_freq_spec is not None and header_freq_spec.kind == "freq"
         else 1.0
     )
     if hints.get("freq_unit") is not None:

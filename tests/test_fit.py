@@ -179,8 +179,7 @@ def test_recovers_parameters_from_noisy_data(
         # Either close in relative terms, or inside a generous multiple of the reported
         # uncertainty. A parameter that is genuinely hard to resolve must at least *say* so.
         assert deviation <= 0.15 * abs(value) or deviation <= 5.0 * stderr[name], (
-            f"{label}: {name} off by {deviation:.3g} "
-            f"(value {value:.3g}, stderr {stderr[name]:.3g})"
+            f"{label}: {name} off by {deviation:.3g} (value {value:.3g}, stderr {stderr[name]:.3g})"
         )
 
 

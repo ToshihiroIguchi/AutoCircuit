@@ -85,8 +85,7 @@ def test_sniff_picks_keysight_from_title_preamble() -> None:
 def test_bracketed_units_in_column_names(tmp_path: Path) -> None:  # C8
     path = tmp_path / "br.csv"
     path.write_text(
-        '"Title","Bracketed"\n"Frequency[kHz]","Z[kohm]","theta[rad]"\n'
-        "1,2,-0.5\n10,1,-0.25\n",
+        '"Title","Bracketed"\n"Frequency[kHz]","Z[kohm]","theta[rad]"\n1,2,-0.5\n10,1,-0.25\n',
         encoding="utf-8",
     )
     spec = keysight.read(path)

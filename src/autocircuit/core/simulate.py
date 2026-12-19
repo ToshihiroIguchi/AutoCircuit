@@ -46,7 +46,8 @@ def simulate(
     if isinstance(circuit, str):
         circuit = Circuit.parse(circuit)
     array = (
-        circuit.values_array(values) if isinstance(values, dict)
+        circuit.values_array(values)
+        if isinstance(values, dict)
         else np.asarray(values, dtype=np.float64)
     )
     f = np.asarray(f, dtype=np.float64)

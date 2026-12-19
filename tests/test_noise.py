@@ -97,8 +97,11 @@ def test_estimate_sigma_inflates_rather_than_deflates_near_an_anti_resonance() -
     (see the next test for that); only that it errs the safe way.
     """
     data = simulate(
-        "R1-p(R2,L1,C1)", log_frequencies(1e4, 1e9, 10),
-        {"R1.R": 0.1, "R2.R": 1e4, "L1.L": 1e-6, "C1.C": 1e-11}, noise=0.01, seed=0,
+        "R1-p(R2,L1,C1)",
+        log_frequencies(1e4, 1e9, 10),
+        {"R1.R": 0.1, "R2.R": 1e4, "L1.L": 1e-6, "C1.C": 1e-11},
+        noise=0.01,
+        seed=0,
     )
     sigma = estimate_sigma(data)
     ratio = sigma / (0.01 * np.abs(data.z))

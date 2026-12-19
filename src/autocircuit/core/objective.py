@@ -109,9 +109,9 @@ def _wrap(note: str) -> list[str]:
     return textwrap.wrap(note, NOTE_WIDTH) or [note]
 
 
-def _esr_curve(candidate_circuit: Any, values: Any, spectrum: Spectrum) -> tuple[
-    tuple[float, float], ...
-]:
+def _esr_curve(
+    candidate_circuit: Any, values: Any, spectrum: Spectrum
+) -> tuple[tuple[float, float], ...]:
     """``Re Z`` of the fitted model at a few frequencies across the measured band.
 
     Sampled from the *model* rather than from the data on purpose: the model is what the user
@@ -379,9 +379,7 @@ def fit_report(
         " -- discovery finds them and reads them all."
     )
     if objective == "model":
-        unresolved = int(
-            np.count_nonzero(unresolved_mask(result.values, result.statistics.stderr))
-        )
+        unresolved = int(np.count_nonzero(unresolved_mask(result.values, result.statistics.stderr)))
         notes = [asserted]
         if unresolved:
             notes.append(_unresolved_note(unresolved))

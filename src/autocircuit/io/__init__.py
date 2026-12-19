@@ -119,9 +119,7 @@ def _is_touchstone_option_line(line: str) -> bool:
                 return False
             continue
         return False
-    return bool({"S", "Y", "Z", "G", "H"} & set(tokens)) and bool(
-        {"MA", "DB", "RI"} & set(tokens)
-    )
+    return bool({"S", "Y", "Z", "G", "H"} & set(tokens)) and bool({"MA", "DB", "RI"} & set(tokens))
 
 
 def _identified(path: Path) -> set[str]:
@@ -228,9 +226,7 @@ def read(path: str | Path, *, format: str | None = None, **hints: Any) -> Spectr
     if strong:
         raise _strong_failure(strong, p)
     tried = "; ".join(f"{n}: {e}" for n, e in attempts)
-    raise UnsupportedFormatError(
-        f"Could not determine the file format of {p}. Tried: {tried}"
-    )
+    raise UnsupportedFormatError(f"Could not determine the file format of {p}. Tried: {tried}")
 
 
 def read_many(path: str | Path, *, format: str | None = None, **hints: Any) -> list[Spectrum]:
@@ -275,6 +271,4 @@ def read_many(path: str | Path, *, format: str | None = None, **hints: Any) -> l
     if strong:
         raise _strong_failure(strong, p)
     tried = "; ".join(f"{n}: {e}" for n, e in attempts)
-    raise UnsupportedFormatError(
-        f"Could not determine the file format of {p}. Tried: {tried}"
-    )
+    raise UnsupportedFormatError(f"Could not determine the file format of {p}. Tried: {tried}")

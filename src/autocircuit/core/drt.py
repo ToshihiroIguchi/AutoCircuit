@@ -269,10 +269,9 @@ class DRTResult:
         if self.inductance * top > self.rms_residual * float(magnitude[-1]):
             lines.append(f"  Series inductance about {self.inductance:.4g} H.")
         bottom = float(self.omega[0])
-        if (
-            math.isfinite(self.capacitance)
-            and 1.0 / (bottom * self.capacitance) > self.rms_residual * float(magnitude[0])
-        ):
+        if math.isfinite(self.capacitance) and 1.0 / (
+            bottom * self.capacitance
+        ) > self.rms_residual * float(magnitude[0]):
             lines.append(f"  Series capacitance about {self.capacitance:.4g} F (blocking).")
         return lines
 
@@ -662,9 +661,7 @@ def _l_curve_corner(rho: list[float], eta: list[float]) -> int:
     return int(np.argmax(curvature))
 
 
-def _solve_nonnegative(
-    a: Float, b: Float, penalty: Float, lam: float, scale: Float
-) -> Float:
+def _solve_nonnegative(a: Float, b: Float, penalty: Float, lam: float, scale: Float) -> Float:
     """The reported solution: the same Tikhonov problem, under ``x >= 0``.
 
     Every coefficient here is a resistance, an inductance or an inverse capacitance, so all of

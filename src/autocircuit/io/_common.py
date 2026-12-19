@@ -74,9 +74,7 @@ _HZ_RE = re.compile(r"^([kKMGm]?)(?i:hz)$")
 # An area-specific impedance (``Ohm cm2``, ``Ω·cm²``, ``ohm*cm^2``, ``kOhm m2``). The area
 # factor is a constant the spectrum cannot contain (geometry is out of scope), so the values are
 # read with only the ohm prefix applied, and the reader records that they are per-area.
-_OHM_AREA_RE = re.compile(
-    r"^([kKMGmuµμ]?)(?i:ohms?|Ω|Ω)\s*[\*·.x]?\s*(?i:[mcµμu]?m)\s*(?:\^?2|²)$"
-)
+_OHM_AREA_RE = re.compile(r"^([kKMGmuµμ]?)(?i:ohms?|Ω|Ω)\s*[\*·.x]?\s*(?i:[mcµμu]?m)\s*(?:\^?2|²)$")
 _HENRY_RE = re.compile(r"^([pnuµμm]?)H$")
 _FARAD_RE = re.compile(r"^([pnuµμm]?)F$")
 

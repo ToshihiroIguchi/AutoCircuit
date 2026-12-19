@@ -185,9 +185,7 @@ class PoolChoice:
             # An unconstrained edge is null rather than Infinity: `json.dumps` writes
             # `-Infinity` for a float infinity, which Python reads back and no other parser
             # accepts -- including the browser's, which reads this same report.
-            "low_band": [
-                edge if math.isfinite(edge) else None for edge in self.low_band
-            ],
+            "low_band": [edge if math.isfinite(edge) else None for edge in self.low_band],
             "diffusion_decades": self.diffusion_decades,
             "residual_runs_z": (
                 self.residual_runs_z if math.isfinite(self.residual_runs_z) else None
@@ -262,9 +260,7 @@ class PoolChoice:
         """
         lo, hi = self.low_band
         if not (math.isfinite(lo) and math.isfinite(hi)):
-            return (
-                "a low-frequency limit the sweep never reaches, which rules nothing out"
-            )
+            return "a low-frequency limit the sweep never reaches, which rules nothing out"
         return f"a measured low-frequency exponent of [{lo:+.2f}, {hi:+.2f}]"
 
     def _left_out(self) -> str:
@@ -344,9 +340,7 @@ def choose_pool(
     behaviour = EndpointBehaviour.from_spectrum(spectrum)
     decades = diffusion_branch_decades(spectrum)
     shape_asks = decades >= DIFFUSION_RUN_DECADES
-    residual_asks = (
-        False if math.isnan(residual_runs_z) else residual_runs_z < POOL_WIDENING_RUNS_Z
-    )
+    residual_asks = False if math.isnan(residual_runs_z) else residual_runs_z < POOL_WIDENING_RUNS_Z
 
     if not (shape_asks or residual_asks):
         # A search that never ran cannot report having checked. The shape half *was* checked
@@ -362,8 +356,7 @@ def choose_pool(
         return PoolChoice(
             base=base,
             added=(),
-            rejected=tuple((code, reason) for code in WIDENING_CANDIDATES)
-            + (("W", _REDUNDANT),),
+            rejected=tuple((code, reason) for code in WIDENING_CANDIDATES) + (("W", _REDUNDANT),),
             low_band=behaviour.low_band,
             diffusion_decades=decades,
             residual_runs_z=residual_runs_z,
@@ -453,9 +446,7 @@ def diffusion_branch_decades(
     return best
 
 
-def is_diffusion_shaped(
-    spectrum: Spectrum, *, min_decades: float = DIFFUSION_RUN_DECADES
-) -> bool:
+def is_diffusion_shaped(spectrum: Spectrum, *, min_decades: float = DIFFUSION_RUN_DECADES) -> bool:
     """Whether the spectrum's own shape asks for the diffusion elements.
 
     **This is the second of two triggers and neither one is sufficient**, which is a

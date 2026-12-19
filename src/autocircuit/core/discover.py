@@ -2987,9 +2987,7 @@ def evolve_plan(
             return _WindowSlot(_Prepared(circuit, key, seen, known, warm), task)
         return None
 
-    def _merge(
-        slot: _WindowSlot, outcome: _EvolveOutcome
-    ) -> None:
+    def _merge(slot: _WindowSlot, outcome: _EvolveOutcome) -> None:
         p = slot.prepared
         polish_wire, search_wire = outcome
         polished = (
@@ -3197,9 +3195,7 @@ def _evolve(
                     for i in finished:
                         task = batch.tasks[i]
                         if task is not None:
-                            futures[i] = executor.submit(
-                                _evolve_polish_then_search_worker, task
-                            )
+                            futures[i] = executor.submit(_evolve_polish_then_search_worker, task)
         except StopIteration as done_iter:
             result = done_iter.value
             scored, cache_size, generations_run = (
@@ -3250,9 +3246,7 @@ def _evolve(
                 refit_outcomes: list[RefitOutcome]
                 if executor is not None and len(tasks) > 1:
                     refit_outcomes = list(
-                        executor.map(
-                            _refit_worker, [(t.text, t.restarts, t.seed) for t in tasks]
-                        )
+                        executor.map(_refit_worker, [(t.text, t.restarts, t.seed) for t in tasks])
                     )
                 else:
                     refit_outcomes = [
@@ -3280,9 +3274,7 @@ def _evolve(
         # Set only when the tier really was cut short. A finished refit that dropped a few
         # unfittable topologies is not a partial report, and saying so would cry wolf on the
         # one signal that means "these numbers are still moving".
-        refit_progress=(
-            None if attempted >= shortlist_total else (len(refined), shortlist_total)
-        ),
+        refit_progress=(None if attempted >= shortlist_total else (len(refined), shortlist_total)),
         criterion=criterion,
     )
 
@@ -4531,9 +4523,7 @@ def _unique_best(
     best: dict[str, Candidate] = {}
     for candidate in candidates:
         key = candidate.circuit.canonical_form()
-        if key not in best or _score_key(candidate, criterion) < _score_key(
-            best[key], criterion
-        ):
+        if key not in best or _score_key(candidate, criterion) < _score_key(best[key], criterion):
             best[key] = candidate
     return list(best.values())
 
@@ -4755,8 +4745,7 @@ def _tournament(
         return min((alive[int(i)] for i in picks), key=lambda c: _score_key(c, criterion))
     return min(
         (alive[int(i)] for i in picks),
-        key=lambda c: _score_key(c, criterion)
-        + parsimony * frequencies.get(c.complexity, 0.0),
+        key=lambda c: _score_key(c, criterion) + parsimony * frequencies.get(c.complexity, 0.0),
     )
 
 

@@ -279,9 +279,7 @@ class FitResult:
         """
         version = int(payload.get("version", 0))
         if version != WIRE_VERSION:
-            raise ValueError(
-                f"FitResult wire format version {version} is not {WIRE_VERSION}"
-            )
+            raise ValueError(f"FitResult wire format version {version} is not {WIRE_VERSION}")
         return cls(
             circuit=Circuit.parse(payload["circuit"]),
             values=decode_array(payload["values"]),
@@ -384,8 +382,7 @@ class FitResult:
             # is what makes the two numbers above readable as the same kind of thing.
             f"WAIC effective parameters: {st.p_waic:.3g} of {st.n_params}"
             f"   (Laplace approximation)",
-            f"Data points     : {st.n_data // 2}"
-            f"   Free parameters: {st.n_params}",
+            f"Data points     : {st.n_data // 2}   Free parameters: {st.n_params}",
         ]
         if self.warnings:
             lines.append("")
@@ -408,9 +405,7 @@ def report_dict(
     """
     payload = result.to_dict()
     payload["data"] = {
-        "source": (
-            str(spectrum.metadata.get("source_path", "")) if source is None else source
-        ),
+        "source": (str(spectrum.metadata.get("source_path", "")) if source is None else source),
         "n_points": spectrum.n,
         "f_min": float(spectrum.f[0]),
         "f_max": float(spectrum.f[-1]),

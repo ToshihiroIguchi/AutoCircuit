@@ -42,9 +42,7 @@ VALUES = {"R1.R": 50.0, "R2.R": 500.0, "C1.C": 2e-7}
 def _spectrum(noise: float = 0.01, seed: int = 0):
     # 9 points, 2 per decade over 4 decades -- enough to constrain a 2-3 element RC circuit
     # without paying for a real screen; see the module docstring in test_discover_exhaustive.py.
-    return simulate(
-        "R1-p(R2,C1)", log_frequencies(1e1, 1e5, 2), VALUES, noise=noise, seed=seed
-    )
+    return simulate("R1-p(R2,C1)", log_frequencies(1e1, 1e5, 2), VALUES, noise=noise, seed=seed)
 
 
 @pytest.fixture(scope="module")
@@ -470,8 +468,7 @@ def test_excluded_equivalents_reports_plainly_when_nothing_was_lost() -> None:
     assert "Nothing the data could not already distinguish was lost" in report.summary()
 
 
-def test_a_driven_excluded_pass_is_the_same_pass(
-) -> None:
+def test_a_driven_excluded_pass_is_the_same_pass() -> None:
     """The pass has two drivers now -- in-process, and a browser fanning it across workers --
     and they must be running the same one. Everything the answer is made of comes from
     :func:`excluded_plan`; a driver that decided which topologies to check, or how exact
@@ -508,7 +505,9 @@ def test_a_driven_excluded_pass_is_the_same_pass(
     assert batches > 1  # actually batched, so the comparison means something
     assert driven.equivalents == reference.equivalents
     assert (driven.kept, driven.excluded, driven.screened) == (
-        reference.kept, reference.excluded, reference.screened
+        reference.kept,
+        reference.excluded,
+        reference.screened,
     )
     assert driven.screened == driven.excluded
     assert not driven.partial

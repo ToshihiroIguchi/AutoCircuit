@@ -92,9 +92,9 @@ class Driver:
             if step["tasks"] is None:
                 return
             costs = [
-                _call(
-                    "screen_task", spectrum=self.wire, circuit=text, abandon_above=abandon
-                )["cost"]
+                _call("screen_task", spectrum=self.wire, circuit=text, abandon_above=abandon)[
+                    "cost"
+                ]
                 for text, abandon in step["tasks"]
             ]
 
@@ -193,9 +193,7 @@ def test_a_driven_search_reproduces_discover_exactly() -> None:
     assert [row["circuit"] for row in report["candidates"]] == [
         c.circuit.to_string() for c in reference.candidates
     ]
-    assert [row["aicc"] for row in report["candidates"]] == [
-        c.aicc for c in reference.candidates
-    ]
+    assert [row["aicc"] for row in report["candidates"]] == [c.aicc for c in reference.candidates]
     assert [row["circuit"] for row in report["pareto"]] == [
         c.circuit.to_string() for c in reference.pareto
     ]
@@ -290,9 +288,7 @@ def test_the_plan_says_how_much_work_it_committed_to() -> None:
     # fires, so "auto" is what the plan honestly commits to before either is known.
     assert driver.plan["mode"] == "auto"
     assert driver.plan["limit"] == LIMIT
-    assert driver.plan["candidates"] == sum(
-        level["candidates"] for level in driver.plan["levels"]
-    )
+    assert driver.plan["candidates"] == sum(level["candidates"] for level in driver.plan["levels"])
     assert [level["n_elements"] for level in driver.plan["levels"]] == [1, 2, 3]
 
     driver.screen()
@@ -420,9 +416,7 @@ def test_a_cancelled_search_hands_out_no_more_work() -> None:
 def test_a_skeleton_narrows_the_space_and_the_sentence() -> None:
     """Mode 2 through the browser: the space is narrowed, and the report says whose doing."""
     spectrum = _semicircle()
-    driver = Driver(
-        spectrum, pool=list(POOL), skeleton="R1-C1", exhaustive_limit=3, screen_chunk=1
-    )
+    driver = Driver(spectrum, pool=list(POOL), skeleton="R1-C1", exhaustive_limit=3, screen_chunk=1)
     driver.screen()
     driver.refit()
     report = driver.report()
@@ -488,9 +482,7 @@ def test_a_screen_task_answers_with_the_cost_the_command_line_would_get() -> Non
     through_bridge = _call(
         "screen_task", spectrum=spectrum.to_wire(), circuit=text, abandon_above=None
     )["cost"]
-    direct = run_screen(
-        ScreenTask(text, math.inf), spectrum, weighting="modulus", seed=0
-    )
+    direct = run_screen(ScreenTask(text, math.inf), spectrum, weighting="modulus", seed=0)
     assert through_bridge == direct
 
 
@@ -629,9 +621,9 @@ class ExcludedDriver:
             if step["tasks"] is None:
                 return
             costs = [
-                _call(
-                    "screen_task", spectrum=self.target, circuit=text, abandon_above=abandon
-                )["cost"]
+                _call("screen_task", spectrum=self.target, circuit=text, abandon_above=abandon)[
+                    "cost"
+                ]
                 for text, abandon in step["tasks"]
             ]
 
@@ -667,7 +659,11 @@ def test_the_driven_excluded_pass_reproduces_the_command_lines() -> None:
     report = driver.report()
 
     reference_search = discover(
-        spectrum, pool=POOL, skeleton="R1-p(R2,C1)", mode="exhaustive", exhaustive_limit=3,
+        spectrum,
+        pool=POOL,
+        skeleton="R1-p(R2,C1)",
+        mode="exhaustive",
+        exhaustive_limit=3,
         seed=0,
     )
     assert reference_search.recommended is not None
@@ -822,7 +818,11 @@ def test_a_constrained_report_names_what_the_data_could_not_test() -> None:
     spectrum, search = _skeleton_search()
     report = search.report()
     reference = discover(
-        spectrum, pool=POOL, skeleton="R1-p(R2,C1)", mode="exhaustive", exhaustive_limit=3,
+        spectrum,
+        pool=POOL,
+        skeleton="R1-p(R2,C1)",
+        mode="exhaustive",
+        exhaustive_limit=3,
         seed=0,
     )
     assert reference.recommended is not None
@@ -848,9 +848,7 @@ def test_the_json_export_is_the_file_the_command_line_writes() -> None:
 
     assert artifact["filename"].endswith(".json")
     assert artifact["mime"] == "application/json"
-    assert _without_clocks(json.loads(artifact["content"])) == _without_clocks(
-        reference.to_dict()
-    )
+    assert _without_clocks(json.loads(artifact["content"])) == _without_clocks(reference.to_dict())
     written = json.loads(artifact["content"])
     assert written["coverage"] == reference.completeness()
     assert written["equivalence_classes"] == [
@@ -916,9 +914,7 @@ def test_the_json_export_includes_the_excluded_pass_only_when_one_was_run() -> N
 
     driver = ExcludedDriver(search, chunk=1)
     driver.run()
-    after = json.loads(
-        _call("export", kind="json", job=search.id, excluded=driver.id)["content"]
-    )
+    after = json.loads(_call("export", kind="json", job=search.id, excluded=driver.id)["content"])
     assert after["excluded_equivalents"]["summary"] == driver.report()["summary"]
     assert after["excluded_equivalents"]["screened"] == driver.report()["screened"]
 
@@ -1064,9 +1060,7 @@ def test_a_derived_pool_widens_in_the_browser_exactly_as_it_does_on_the_command_
     assert [row["circuit"] for row in report["candidates"]] == [
         c.circuit.to_string() for c in reference.candidates
     ]
-    assert [row["aicc"] for row in report["candidates"]] == [
-        c.aicc for c in reference.candidates
-    ]
+    assert [row["aicc"] for row in report["candidates"]] == [c.aicc for c in reference.candidates]
     assert reference.recommended is not None
     assert report["recommended"] == reference.recommended.circuit.to_string()
     assert report["refit_progress"] is None
@@ -1181,17 +1175,13 @@ def test_the_genetic_fallback_in_the_browser_matches_discover_mode_auto() -> Non
     assert [row["circuit"] for row in report["candidates"]] == [
         c.circuit.to_string() for c in reference.candidates
     ]
-    assert [row["aicc"] for row in report["candidates"]] == [
-        c.aicc for c in reference.candidates
-    ]
+    assert [row["aicc"] for row in report["candidates"]] == [c.aicc for c in reference.candidates]
     assert report["recommended"] == (
         None if reference.recommended is None else reference.recommended.circuit.to_string()
     )
 
     artifact = _call("export", kind="json", job=driver.id)
-    assert _without_clocks(json.loads(artifact["content"])) == _without_clocks(
-        reference.to_dict()
-    )
+    assert _without_clocks(json.loads(artifact["content"])) == _without_clocks(reference.to_dict())
 
 
 def test_a_duplicated_screen_submission_is_refused_not_double_counted() -> None:

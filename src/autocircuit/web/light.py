@@ -224,7 +224,10 @@ def _op_export_validation(payload: dict[str, Any]) -> dict[str, Any]:
     rows = np.column_stack([spectrum.f, result.residual_real, result.residual_imag])
     buffer = StringIO()
     np.savetxt(
-        buffer, rows, delimiter=",", header="frequency_hz,residual_real,residual_imag",
+        buffer,
+        rows,
+        delimiter=",",
+        header="frequency_hz,residual_real,residual_imag",
         comments="",
     )
     return {

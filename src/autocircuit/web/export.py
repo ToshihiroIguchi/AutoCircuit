@@ -71,9 +71,7 @@ def discovery(
             json.dumps(result.to_dict(top=top, excluded=excluded), indent=2),
         )
     if kind == "csv":
-        return _artifact(
-            "autocircuit-candidates.csv", "text/csv", result.to_csv(top=top)
-        )
+        return _artifact("autocircuit-candidates.csv", "text/csv", result.to_csv(top=top))
     if kind == "netlist":
         candidate = job.candidate(circuit)
         return _artifact(

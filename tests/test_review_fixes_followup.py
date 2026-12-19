@@ -57,9 +57,7 @@ def test_broken_touchstone_by_option_line_still_raises(tmp_path: Path) -> None:
 # -- Area-normalised impedance headers --------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "unit", ["Ohm cm2", "ohm*cm^2", "Ω·cm²", "kOhm cm2"]
-)
+@pytest.mark.parametrize("unit", ["Ohm cm2", "ohm*cm^2", "Ω·cm²", "kOhm cm2"])
 def test_area_normalised_impedance_headers_are_read(tmp_path: Path, unit: str) -> None:
     rows = "\n".join(f"{f},{10.0 + i},{-1.0 - i}" for i, f in enumerate((1, 10, 100, 1000)))
     path = _write(tmp_path, "cell.csv", f"Frequency (Hz),Z' ({unit}),Z'' ({unit})\n{rows}\n")

@@ -237,7 +237,7 @@ def test_an_unconstrained_band_serialises_as_valid_json() -> None:
 def test_an_unconstrained_band_is_not_printed_as_a_measurement(
     triggered: Trigger, runs_z: float
 ) -> None:
-    """"[-inf, +inf] admits it" would read as evidence for exactly the opposite of the truth."""
+    """ "[-inf, +inf] admits it" would read as evidence for exactly the opposite of the truth."""
     choice = PoolChoice(
         base=DEFAULT_POOL,
         added=("Ws",) if triggered == "yes" else (),
@@ -275,8 +275,7 @@ def test_c6_shape_catches_what_the_residual_loses() -> None:
         for noise in (0.005, 0.02):
             spectrum = _spectrum(dsl, values, noise=noise, seed=seed)
             assert is_diffusion_shaped(spectrum), (
-                f"seed={seed} noise={noise}: "
-                f"{diffusion_branch_decades(spectrum):.2f} decades"
+                f"seed={seed} noise={noise}: {diffusion_branch_decades(spectrum):.2f} decades"
             )
             # And it widens on the shape alone, with the residual saying nothing is wrong.
             assert choose_pool(spectrum, residual_runs_z=0.0).added

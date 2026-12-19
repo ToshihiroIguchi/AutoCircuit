@@ -25,8 +25,14 @@ def _simulate_csv(
     for key, value in params.items():
         argv += ["-p", f"{key}={value}"]
     argv += [
-        "-o", str(out),
-        "--fmin", "10", "--fmax", "1000000", "--points-per-decade", "6",
+        "-o",
+        str(out),
+        "--fmin",
+        "10",
+        "--fmax",
+        "1000000",
+        "--points-per-decade",
+        "6",
     ]
     rc = main(argv)
     assert rc == 0
@@ -55,10 +61,21 @@ def test_simulate_writes_a_csv_readable_back_with_the_right_point_count(tmp_path
     out = tmp_path / "spectrum.csv"
     rc = main(
         [
-            "simulate", "-c", "R1-C1",
-            "-p", "R1.R=100", "-p", "C1.C=1e-7",
-            "-o", str(out),
-            "--fmin", "100", "--fmax", "100000", "--points-per-decade", "5",
+            "simulate",
+            "-c",
+            "R1-C1",
+            "-p",
+            "R1.R=100",
+            "-p",
+            "C1.C=1e-7",
+            "-o",
+            str(out),
+            "--fmin",
+            "100",
+            "--fmax",
+            "100000",
+            "--points-per-decade",
+            "5",
         ]
     )
     assert rc == 0
@@ -81,9 +98,7 @@ def test_fit_recovers_true_parameters_from_noise_free_data(tmp_path: Path) -> No
     data = _simulate_csv(tmp_path, "p(R1,C1)", true_values)
     report_path = tmp_path / "fit.json"
 
-    rc = main(
-        ["fit", str(data), "-c", "p(R1,C1)", "--json", str(report_path)] + _FIT_KWARGS
-    )
+    rc = main(["fit", str(data), "-c", "p(R1,C1)", "--json", str(report_path)] + _FIT_KWARGS)
     assert rc == 0
 
     report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -100,10 +115,16 @@ def test_fit_fix_holds_a_parameter_exactly_at_the_given_value(tmp_path: Path) ->
     fixed_c = 5e-7  # deliberately wrong, to prove it is held rather than fitted
     rc = main(
         [
-            "fit", str(data), "-c", "p(R1,C1)",
-            "--fix", f"C1.C={fixed_c}",
-            "--json", str(report_path),
-        ] + _FIT_KWARGS
+            "fit",
+            str(data),
+            "-c",
+            "p(R1,C1)",
+            "--fix",
+            f"C1.C={fixed_c}",
+            "--json",
+            str(report_path),
+        ]
+        + _FIT_KWARGS
     )
     assert rc == 0
 
@@ -145,12 +166,29 @@ def test_validate_exits_2_when_the_test_could_not_be_applied(tmp_path: Path) -> 
     `validate && fit` refuse a perfectly good measurement. Hence a third code.
     """
     out = tmp_path / "bvd.csv"
-    rc = main([
-        "simulate", "-c", "p(C1,R1-L1-C2)",
-        "-p", "C1.C=2e-9", "-p", "R1.R=40", "-p", "L1.L=0.0032", "-p", "C2.C=2e-10",
-        "--fmin", "160000", "--fmax", "260000", "--points-per-decade", "1500",
-        "-o", str(out),
-    ])
+    rc = main(
+        [
+            "simulate",
+            "-c",
+            "p(C1,R1-L1-C2)",
+            "-p",
+            "C1.C=2e-9",
+            "-p",
+            "R1.R=40",
+            "-p",
+            "L1.L=0.0032",
+            "-p",
+            "C2.C=2e-10",
+            "--fmin",
+            "160000",
+            "--fmax",
+            "260000",
+            "--points-per-decade",
+            "1500",
+            "-o",
+            str(out),
+        ]
+    )
     assert rc == 0
 
     assert main(["validate", str(out)]) == 2
@@ -242,8 +280,16 @@ def test_discover_interpret_reads_the_class_and_not_only_the_recommendation(
     report_path = tmp_path / "discover.json"
 
     rc = main(
-        ["discover", str(data), "--mode", "exhaustive", "--interpret", "--no-drt",
-         "--json", str(report_path)]
+        [
+            "discover",
+            str(data),
+            "--mode",
+            "exhaustive",
+            "--interpret",
+            "--no-drt",
+            "--json",
+            str(report_path),
+        ]
         + _DISCOVER_KWARGS
     )
     assert rc == 0
@@ -289,8 +335,17 @@ def test_the_objective_changes_the_report_and_not_one_number(
     for objective in ("model", "interpret"):
         report_path = tmp_path / f"discover_{objective}.json"
         rc = main(
-            ["discover", str(data), "--mode", "exhaustive", "--no-drt",
-             "--objective", objective, "--json", str(report_path)]
+            [
+                "discover",
+                str(data),
+                "--mode",
+                "exhaustive",
+                "--no-drt",
+                "--objective",
+                objective,
+                "--json",
+                str(report_path),
+            ]
             + _DISCOVER_KWARGS
         )
         assert rc == 0
@@ -324,8 +379,16 @@ def test_asking_for_two_objectives_at_once_is_an_error(tmp_path: Path) -> None:
     data = _simulate_discover_csv(tmp_path)
     with pytest.raises(SystemExit):
         main(
-            ["discover", str(data), "--mode", "exhaustive", "--no-drt",
-             "--interpret", "--objective", "model"]
+            [
+                "discover",
+                str(data),
+                "--mode",
+                "exhaustive",
+                "--no-drt",
+                "--interpret",
+                "--objective",
+                "model",
+            ]
             + _DISCOVER_KWARGS
         )
 
@@ -349,9 +412,10 @@ def test_the_model_objective_states_the_band_it_is_valid_over(
     spectrum = read_spectrum(data)
     assert model["band"]["f_min"] == pytest.approx(float(spectrum.f[0]))
     assert model["band"]["f_max"] == pytest.approx(float(spectrum.f[-1]))
-    assert model["circuit"] == json.loads(
-        report_path.read_text(encoding="utf-8")
-    )["recommended"]["circuit"]
+    assert (
+        model["circuit"]
+        == json.loads(report_path.read_text(encoding="utf-8"))["recommended"]["circuit"]
+    )
 
 
 def test_discover_mode_evolve_does_not_claim_completeness(
@@ -361,9 +425,19 @@ def test_discover_mode_evolve_does_not_claim_completeness(
 
     rc = main(
         [
-            "discover", str(data), "--mode", "evolve",
-            "--pool", "R,C", "--no-validate",
-            "--generations", "2", "--population", "8", "--max-elements", "3",
+            "discover",
+            str(data),
+            "--mode",
+            "evolve",
+            "--pool",
+            "R,C",
+            "--no-validate",
+            "--generations",
+            "2",
+            "--population",
+            "8",
+            "--max-elements",
+            "3",
         ]
     )
     assert rc == 0
@@ -379,8 +453,21 @@ def test_discover_mode_evolve_works_with_no_extra_flags(
     data = _simulate_discover_csv(tmp_path)
 
     rc = main(
-        ["discover", str(data), "--mode", "evolve", "--no-validate", "--time-limit", "5",
-         "--generations", "2", "--population", "8", "--max-elements", "3"]
+        [
+            "discover",
+            str(data),
+            "--mode",
+            "evolve",
+            "--no-validate",
+            "--time-limit",
+            "5",
+            "--generations",
+            "2",
+            "--population",
+            "8",
+            "--max-elements",
+            "3",
+        ]
     )
     assert rc == 0
     assert "sampled, not exhaustive" in capsys.readouterr().out
@@ -392,8 +479,19 @@ def test_discover_mode_evolve_with_max_params_exits_2_without_a_traceback(
     data = _simulate_discover_csv(tmp_path)
 
     rc = main(
-        ["discover", str(data), "--mode", "evolve", "--no-validate", "--max-params", "4",
-         "--pool", "R,C", "--max-elements", "3"]
+        [
+            "discover",
+            str(data),
+            "--mode",
+            "evolve",
+            "--no-validate",
+            "--max-params",
+            "4",
+            "--pool",
+            "R,C",
+            "--max-elements",
+            "3",
+        ]
     )
     assert rc == 2
     err = capsys.readouterr().err
@@ -420,8 +518,7 @@ def test_discover_with_skeleton_prints_the_pre_run_arithmetic_and_named_coverage
     data = _simulate_discover_csv(tmp_path)
 
     rc = main(
-        ["discover", str(data), "--mode", "exhaustive", "--skeleton", "R1-C1"]
-        + _DISCOVER_KWARGS
+        ["discover", str(data), "--mode", "exhaustive", "--skeleton", "R1-C1"] + _DISCOVER_KWARGS
     )
     assert rc == 0
 
@@ -453,8 +550,16 @@ def test_discover_excluded_equivalents_reports_what_the_assertion_removed(
     """
     data = _simulate_discover_csv(tmp_path)
     rc = main(
-        ["discover", str(data), "--mode", "exhaustive", "--skeleton", "p(R1,C1)",
-         "--excluded-equivalents"] + _DISCOVER_KWARGS
+        [
+            "discover",
+            str(data),
+            "--mode",
+            "exhaustive",
+            "--skeleton",
+            "p(R1,C1)",
+            "--excluded-equivalents",
+        ]
+        + _DISCOVER_KWARGS
     )
     assert rc == 0
     out = capsys.readouterr().out
@@ -470,8 +575,9 @@ def test_discover_csv_writes_the_candidate_table(
     """
     data = _simulate_discover_csv(tmp_path)
     table = tmp_path / "candidates.csv"
-    rc = main(["discover", str(data), "--mode", "exhaustive", "--csv", str(table)]
-              + _DISCOVER_KWARGS)
+    rc = main(
+        ["discover", str(data), "--mode", "exhaustive", "--csv", str(table)] + _DISCOVER_KWARGS
+    )
     assert rc == 0
     assert "Wrote the candidate table" in capsys.readouterr().out
 
@@ -492,8 +598,14 @@ def test_discover_json_report_with_skeleton_has_skeleton_and_named_coverage(
 
     rc = main(
         [
-            "discover", str(data), "--mode", "exhaustive", "--skeleton", "R1-C1",
-            "--json", str(report_path),
+            "discover",
+            str(data),
+            "--mode",
+            "exhaustive",
+            "--skeleton",
+            "R1-C1",
+            "--json",
+            str(report_path),
         ]
         + _DISCOVER_KWARGS
     )
@@ -524,8 +636,17 @@ def test_simulate_with_a_missing_param_value_raises_systemexit(tmp_path: Path) -
     with pytest.raises(SystemExit):
         main(
             [
-                "simulate", "-c", "R1-C1", "-p", "R1.R=100",
-                "-o", str(out), "--fmin", "100", "--fmax", "1000",
+                "simulate",
+                "-c",
+                "R1-C1",
+                "-p",
+                "R1.R=100",
+                "-o",
+                str(out),
+                "--fmin",
+                "100",
+                "--fmax",
+                "1000",
             ]
         )
     assert not out.exists()

@@ -251,8 +251,7 @@ def _progress_reporters() -> tuple[
         last_time, last_done = now, done
         if total is None:
             sys.stderr.write(
-                f"\r  growing {done} screened "
-                "(no total: growth generates candidates as it runs)"
+                f"\r  growing {done} screened (no total: growth generates candidates as it runs)"
             )
         else:
             sys.stderr.write(f"\r  {label} {done}/{total}  best so far: {best or '-'}")
@@ -298,8 +297,11 @@ def _criterion_help() -> str:
     for name in CRITERIA:
         head = f"  {CRITERION_LABELS[name]:<{width}}  ({name})"
         lines.append(head)
-        lines.extend(textwrap.wrap(CRITERION_NOTES[name], 88, initial_indent="      ",
-                                   subsequent_indent="      "))
+        lines.extend(
+            textwrap.wrap(
+                CRITERION_NOTES[name], 88, initial_indent="      ", subsequent_indent="      "
+            )
+        )
         lines.append("")
     lines.append("The recommendation follows none of them: it is the simplest model that fits")
     lines.append("as well as any *and* whose parameters the data resolves. A criterion changes")
@@ -643,7 +645,9 @@ def build_parser() -> argparse.ArgumentParser:
         "-c", "--circuit", required=True, help="circuit string, e.g. 'C1-R1-L1-SKINF1'"
     )
     p_fit.add_argument(
-        "-w", "--weighting", default="modulus",
+        "-w",
+        "--weighting",
+        default="modulus",
         choices=["modulus", "unit", "proportional", "auto"],
         help="residual weighting (default modulus, i.e. relative error; 'auto' estimates a"
         " noise scale from the spectrum itself, see docs/IMPACT_PLAN.md item B)",
@@ -653,7 +657,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--bound", action="append", metavar="NAME=LO:HI", help="override a search interval"
     )
     p_fit.add_argument(
-        "--initial", action="append", metavar="NAME=VALUE",
+        "--initial",
+        action="append",
+        metavar="NAME=VALUE",
         help="optional starting guess; never required",
     )
     p_fit.add_argument("--restarts", type=int, default=5, help="independent global searches")
@@ -673,31 +679,39 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_data_arguments(p_disc)
     p_disc.add_argument(
-        "--pool", default="auto",
+        "--pool",
+        default="auto",
         help="element pool: 'auto' (default: the spectrum chooses; the report says what was "
-             "left out and why), 'default', 'component', 'electrochemical', or a comma list",
+        "left out and why), 'default', 'component', 'electrochemical', or a comma list",
     )
     p_disc.add_argument(
-        "--mode", choices=["auto", "exhaustive", "evolve"], default="auto",
+        "--mode",
+        choices=["auto", "exhaustive", "evolve"],
+        default="auto",
         help=(
             "which search to use; auto enumerates exhaustively then falls back to the "
             "genetic search only if the residuals still look systematic"
         ),
     )
     p_disc.add_argument(
-        "--skeleton", metavar="CIRCUIT",
+        "--skeleton",
+        metavar="CIRCUIT",
         help="assert part of the circuit and search only topologies that contain it, e.g. "
         "'C1-R1-L1'; elements are added to it and never removed, --pool then governs the "
         "added elements only, and the report says so wherever it states what was covered",
     )
     p_disc.add_argument(
-        "--exhaustive-limit", type=int, default=None,
+        "--exhaustive-limit",
+        type=int,
+        default=None,
         help="largest *total* element count to enumerate (default 5, or the skeleton's own "
         "size plus 5 when --skeleton is given; either way a level that would pass "
         "--max-candidates is dropped and the reported coverage falls with it)",
     )
     p_disc.add_argument(
-        "--max-params", type=int, default=None,
+        "--max-params",
+        type=int,
+        default=None,
         help="budget the exhaustive enumeration by free parameters instead of raw element "
         "count -- a capacitor costs one, a CPE two, so an element cap is a different amount "
         "of model freedom in every pool (docs/PARAM_BUDGET_PLAN.md). Off by default, which "
@@ -705,30 +719,38 @@ def build_parser() -> argparse.ArgumentParser:
         "--growth-width > 0",
     )
     p_disc.add_argument(
-        "--max-candidates", type=int, default=20000,
+        "--max-candidates",
+        type=int,
+        default=20000,
         help="ceiling on topologies screened before the exhaustive limit is clamped down",
     )
     p_disc.add_argument(
-        "--workers", type=int, default=max(1, (os.cpu_count() or 1) - 1),
+        "--workers",
+        type=int,
+        default=max(1, (os.cpu_count() or 1) - 1),
         help="processes for the screening pass (default: cpu_count - 1 on this machine); "
         "pass 1 to force single-process",
     )
     p_disc.add_argument(
-        "--no-feasibility-filter", action="store_true",
+        "--no-feasibility-filter",
+        action="store_true",
         help="keep every enumerated topology, skipping the endpoint-behaviour screen",
     )
     p_disc.add_argument(
-        "--excluded-equivalents", action="store_true",
+        "--excluded-equivalents",
+        action="store_true",
         help="after the search, screen the same-size topologies the skeleton excluded against "
         "the recommended model and report the ones that fit it exactly; needs --skeleton, and "
         "costs about as much as the search itself",
     )
     p_disc.add_argument(
-        "--progress", action="store_true",
+        "--progress",
+        action="store_true",
         help="print a progress line to stderr during screening",
     )
     p_disc.add_argument(
-        "--no-drt", action="store_true",
+        "--no-drt",
+        action="store_true",
         help="skip the DRT structure probe printed beside the report (it never affects the"
         " search either way)",
     )
@@ -736,7 +758,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_disc.add_argument("--population", type=int, default=40)
     p_disc.add_argument("--max-elements", type=int, default=DEFAULT_MAX_ELEMENTS)
     p_disc.add_argument(
-        "--growth-width", type=int, default=GROWTH_DEFAULT,
+        "--growth-width",
+        type=int,
+        default=GROWTH_DEFAULT,
         help="above --exhaustive-limit, evaluate every one-element extension of the best N "
         "topologies of each completed size instead of stopping. Off by default (0): the search "
         "reaches a six-element truth three screening fits after the five-element enumeration "
@@ -746,22 +770,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_disc.add_argument("--top", type=int, default=10, help="how many candidates to report")
     p_disc.add_argument(
-        "--csv", metavar="PATH",
+        "--csv",
+        metavar="PATH",
         help="write the candidate table here as CSV; --top applies to it as well. A flat table "
         "cannot carry the coverage sentence, so read it beside the report rather than instead "
         "of it",
     )
     p_disc.add_argument(
-        "-w", "--weighting", default="modulus",
+        "-w",
+        "--weighting",
+        default="modulus",
         choices=["modulus", "unit", "proportional", "auto"],
     )
     p_disc.add_argument(
-        "--seed-circuit", action="append", metavar="CIRCUIT",
+        "--seed-circuit",
+        action="append",
+        metavar="CIRCUIT",
         help="inject a known circuit into the initial population; repeatable",
     )
     p_disc.add_argument("--seed", type=int, default=0)
     p_disc.add_argument(
-        "--criterion", choices=list(CRITERIA), default=DEFAULT_CRITERION,
+        "--criterion",
+        choices=list(CRITERIA),
+        default=DEFAULT_CRITERION,
         help="model-selection rule for the ranking, the Pareto front and the shortlist "
         "(default %(default)s). It does not change the recommendation, which is a rule about "
         "which parameters the data resolves; 'ftest' is a test rather than a score, so it "
@@ -802,9 +833,7 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     _add_data_arguments(p_drt)
-    p_drt.add_argument(
-        "--points-per-decade", type=int, default=10, help="density of the tau grid"
-    )
+    p_drt.add_argument("--points-per-decade", type=int, default=10, help="density of the tau grid")
     p_drt.add_argument(
         "--regularisation",
         type=float,
@@ -831,9 +860,7 @@ def build_parser() -> argparse.ArgumentParser:
     # simulate
     p_sim = subparsers.add_parser("simulate", help="generate a synthetic spectrum")
     p_sim.add_argument("-c", "--circuit", required=True)
-    p_sim.add_argument(
-        "-p", "--param", action="append", metavar="NAME=VALUE", required=True
-    )
+    p_sim.add_argument("-p", "--param", action="append", metavar="NAME=VALUE", required=True)
     p_sim.add_argument("-o", "--output", required=True, help="output .csv or .z file")
     p_sim.add_argument("--fmin", type=float, default=1.0)
     p_sim.add_argument("--fmax", type=float, default=1e6)

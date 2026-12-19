@@ -60,9 +60,7 @@ from autocircuit.core.interpret import modes_of  # noqa: E402
 def _mode_key(circuit: Circuit, values: list[float]) -> list[tuple[str, float]]:
     modes, available, unstable = modes_of(circuit, np.asarray(values, dtype=float), w_ref=1e3)
     assert available and not unstable
-    return sorted(
-        (m.kind, m.tau if m.tau is not None else -1.0) for m in modes
-    )
+    return sorted((m.kind, m.tau if m.tau is not None else -1.0) for m in modes)
 
 
 def test_equal_tau_blocks_match_their_merged_equivalent() -> None:
@@ -78,9 +76,7 @@ def test_equal_tau_blocks_match_their_merged_equivalent() -> None:
 
 def test_three_equal_tau_blocks_report_no_resonance() -> None:
     circuit = Circuit.parse("p(R1,C1)-p(R2,C2)-p(R3,C3)")
-    modes, available, _ = modes_of(
-        circuit, np.array([100.0, 1e-5] * 3), w_ref=1e3
-    )
+    modes, available, _ = modes_of(circuit, np.array([100.0, 1e-5] * 3), w_ref=1e3)
     assert available
     assert all(m.f0 is None for m in modes), modes
 
