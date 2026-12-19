@@ -569,3 +569,10 @@ def test_cli_discover_no_drt_suppresses_the_structure_probe(
     assert rc == 0
     out = capsys.readouterr().out
     assert "Structure probe" not in out
+
+
+def test_a_one_point_spectrum_is_refused_with_a_clear_message() -> None:
+    f = np.array([1e3])
+    z = np.array([10.0 + 5.0j])
+    with pytest.raises(ValueError, match="too few"):
+        drt(Spectrum(f, z))

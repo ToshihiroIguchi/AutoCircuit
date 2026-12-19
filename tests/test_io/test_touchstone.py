@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pytest
 from numpy.testing import assert_allclose
 
 from autocircuit.io import read, touchstone
@@ -77,3 +78,41 @@ def test_sniff_picks_touchstone_for_s2p_extension() -> None:
     spec = read(DATA / "cap_series_thru.s2p", port_config="series_thru")
     assert spec.metadata["format"] == "touchstone"
     assert_allclose(spec.z, _expected_z(), rtol=1e-6)
+
+
+def test_v2_z_data_is_not_normalised(tmp_path: Path) -> None:  # C9
+    # Touchstone 2.x: G/H/Y/Z data are not normalised by the reference resistance.
+    body = "[Version] 2.0\n# HZ Z RI R 50\n[Number of Ports] 1\n[Network Data]\n1000 10 -20\n"
+    v2 = tmp_path / "a.z1p"
+    v2.write_text(body + "2000 10 -10\n", encoding="utf-8")
+    spec = touchstone.read(v2)
+    assert_allclose(spec.z, [10 - 20j, 10 - 10j])
+    v1 = tmp_path / "b.z1p"
+    v1.write_text("# HZ Z RI R 50\n1000 10 -20\n2000 10 -10\n", encoding="utf-8")
+    assert_allclose(touchstone.read(v1).z, 50 * np.array([10 - 20j, 10 - 10j]))
+
+
+def test_v2_two_port_data_order_12_21(tmp_path: Path) -> None:  # C9
+    z_true = _expected_z()
+    s21 = 2.0 * 50.0 / (2.0 * 50.0 + z_true)  # series-thru: Z = 2*z0*(1-S21)/S21
+    rows = []
+    for f, s in zip(FREQS, s21, strict=True):
+        # S11 S12 S21 S22 (12_21 order); S12 deliberately different from S21.
+        rows.append(f"{f} 0 0 0 0 {s.real} {s.imag} 0 0")
+    path = tmp_path / "o.s2p"
+    path.write_text(
+        "[Version] 2.0\n# HZ S RI R 50\n[Number of Ports] 2\n[Two-Port Data Order] 12_21\n"
+        "[Network Data]\n" + "\n".join(rows) + "\n",
+        encoding="utf-8",
+    )
+    spec = touchstone.read(path, port_config="series_thru")
+    assert_allclose(spec.z, z_true, rtol=1e-6)
+
+
+def test_touchstone_extension_failure_is_not_read_as_generic_csv(tmp_path: Path) -> None:  # C2
+    from autocircuit.io.errors import IOFormatError
+
+    path = tmp_path / "bad.s1p"
+    path.write_text("# GHZ S MA R 50\n1.0 0.5 10 99\n2.0 0.5 20\n", encoding="utf-8")
+    with pytest.raises(IOFormatError, match="Touchstone"):
+        read(path)

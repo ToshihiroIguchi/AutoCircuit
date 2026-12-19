@@ -624,6 +624,11 @@ def _linear_solve(
     the QR factor of the augmented matrix -- ``tr H = || a R^-1 ||_F^2`` -- which avoids ever
     forming the normal equations and squaring the condition number.
     """
+    if stacked.shape[0] < stacked.shape[1]:
+        raise ValueError(
+            f"DRT inversion has too few data points: {stacked.shape[0]} equations for "
+            f"{stacked.shape[1]} unknowns (use a spectrum with at least 2 frequencies)"
+        )
     q, r = np.linalg.qr(stacked)
     x = solve_triangular(r, q.T @ target, lower=False, check_finite=False)
     residual = float(np.linalg.norm(a @ x - b))

@@ -82,3 +82,17 @@ def test_zenodo_header_reads_without_positional_hints(filename: str) -> None:
     assert np.array_equal(no_hints.z, positional.z)
     assert no_hints.metadata["format"] == "generic_csv"
     assert no_hints.metadata["header_detected"] is True
+
+
+def test_unused_hint_is_reported_in_warnings() -> None:  # C10
+    spec = read(DATA / "cap_1port.s1p", negate_imag=True)
+    assert any("negate_imag" in w for w in spec.metadata["warnings"])
+    used = read(DATA / "generic_re_im.csv", negate_imag=True)
+    assert not any("ignored" in w for w in used.metadata.get("warnings", []))
+
+
+def test_read_many_accepts_blank_line_after_header(tmp_path: Path) -> None:  # C6
+    path = tmp_path / "x.csv"
+    path.write_text("Frequency,Re(Z),Im(Z)\n\n1,1,-1\n2,1,-2\n3,1,-3\n", encoding="utf-8")
+    assert read(path).n == 3
+    assert [s.n for s in read_many(path)] == [3]

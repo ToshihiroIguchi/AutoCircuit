@@ -116,8 +116,13 @@ def search_space(
         unknown = set(bounds) - set(names)
         if unknown:
             raise ValueError(f"bounds given for unknown parameters: {', '.join(unknown)}")
+        log_mask = circuit.log_mask()
         for name, (lo, hi) in bounds.items():
             i = names.index(name)
+            if log_mask[i] and (lo <= 0.0 or hi <= 0.0):
+                raise ValueError(
+                    f"bounds for log-scale parameter {name} must be positive, got ({lo}, {hi})"
+                )
             lower[i], upper[i] = lo, hi
 
     start = np.empty(len(names), dtype=np.float64)

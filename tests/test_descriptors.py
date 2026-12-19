@@ -324,3 +324,23 @@ def test_c6_both_readings_are_named_whichever_fired() -> None:
     sentence = choose_pool(_spectrum(dsl, values), residual_runs_z=0.0).sentence()
     assert "runs z" in sentence
     assert "45-degree branch" in sentence
+
+
+def test_unasked_sentence_does_not_claim_a_search_that_did_not_run_or_deny_one_that_did() -> None:
+    """With no fit to read, the sentence must not say the exhaustive search was not done.
+
+    The coverage line of the same run says every candidate was ruled out before fitting, so
+    "this run did not do an exhaustive search" would contradict it.
+    """
+    from autocircuit.core.discover import discover
+    from autocircuit.core.spectrum import Spectrum
+
+    f = np.logspace(2, 6, 40)
+    spectrum = Spectrum(f=f, z=(10.0 + 2j * np.pi * f * 1e-3).astype(np.complex128))
+    result = discover(spectrum, pool=None, mode="auto", max_elements=1)
+    assert result.pool_choice is not None
+    assert result.pool_choice.triggered == "unasked"
+    sentence = result.pool_choice.sentence()
+    assert "exhaustive search, which this run did not do" not in sentence
+    assert "did not produce" in sentence
+    assert "no topology was evaluated at all" in result.completeness()

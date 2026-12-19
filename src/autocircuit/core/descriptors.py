@@ -134,6 +134,11 @@ class PoolChoice:
     """Longest 45-degree run the spectrum shows. Always measured, since it needs no search."""
     residual_runs_z: float
     """Runs z of the best base-pool fit, or NaN when no completed search could supply one."""
+    unsearched: tuple[str, ...] = ()
+    """Codes the widening admitted but the search never used, because the time budget was
+    already spent. Kept apart from ``added`` (which would claim a search that did not happen)
+    and from ``rejected`` (they were not rejected). Not in :meth:`to_dict`, so the wire payload
+    is unchanged; it only changes :meth:`sentence`."""
 
     @property
     def pool(self) -> tuple[str, ...]:
@@ -198,8 +203,9 @@ class PoolChoice:
         if self.triggered == "unasked":
             return (
                 f"Pool: {base}, with the diffusion elements ({family}) left out. "
-                f"{self._evidence()} -- and the other half of that check is a completed "
-                "exhaustive search, which this run did not do -- so their absence here is not "
+                f"{self._evidence()} -- and the other half of that check is a completed fit of "
+                "this pool to read the residual from, which this run did not produce -- so their "
+                "absence here is not "
                 f"evidence against them. {self._left_out()}"
             )
         if self.triggered == "no":
@@ -207,6 +213,13 @@ class PoolChoice:
                 f"Pool: {base}. {self._evidence()}, so the diffusion elements ({family}) were "
                 "considered and not needed. They were never fitted, so this report is not "
                 f"evidence against them either. {self._left_out()}"
+            )
+        if not self.added and self.unsearched:
+            return (
+                f"Pool: {base}. {self._evidence()}, so {', '.join(self.unsearched)} was admitted "
+                f"by {self._band()}, but the time budget was spent before the widened pool could "
+                "be searched, so this report covers the base pool only and is not evidence "
+                f"against them. {self._left_out()}"
             )
         if not self.added:
             return (

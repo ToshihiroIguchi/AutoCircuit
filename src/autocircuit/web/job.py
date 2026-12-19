@@ -403,6 +403,8 @@ class DiscoveryJob:
         """Hand back one cost per task in the batch just issued."""
         if self._issued is None:
             raise ValueError("no screening batch is outstanding")
+        if self._costs is not None:
+            raise ValueError("this screening batch has already been submitted")
         if len(costs) != len(self._issued):
             raise ValueError(f"{len(costs)} costs for {len(self._issued)} screening tasks")
         self._costs = [float(cost) for cost in costs]
@@ -508,6 +510,8 @@ class DiscoveryJob:
 
     def submit_refit(self, outcomes: list[RefitOutcome]) -> None:
         """Hand back one wire-format fit, or None, per task in the batch just issued."""
+        if self._outcomes is not None:
+            raise ValueError("this refit batch has already been submitted")
         if len(outcomes) != self._issued_refits:
             raise ValueError(f"{len(outcomes)} outcomes for {self._issued_refits} refit tasks")
         self._outcomes = list(outcomes)
@@ -908,6 +912,7 @@ class DiscoveryJob:
             mode="auto",
             complete_up_to=self.coverage_level,
             grown_to=self.grown_to,
+            growth_width_used=self.growth_width if self.grown_to is not None else None,
             base_complete_up_to=self.base_complete_up_to,
             pool_choice=self.pool_choice,
             skeleton=None if self.frame is None else self.frame.to_string(),

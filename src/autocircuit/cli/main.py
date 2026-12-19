@@ -48,6 +48,7 @@ from autocircuit.core.stats import CRITERIA, CRITERION_LABELS, CRITERION_NOTES, 
 from autocircuit.core.validate import lin_kk
 from autocircuit.io import read as read_spectrum
 from autocircuit.io import write_csv, write_zview
+from autocircuit.io.errors import IOFormatError
 
 
 def _parse_assignments(items: Sequence[str] | None, what: str) -> dict[str, float]:
@@ -874,7 +875,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args))
-    except (ValueError, OSError, KeyError) as exc:
+    except (ValueError, OSError, KeyError, IOFormatError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

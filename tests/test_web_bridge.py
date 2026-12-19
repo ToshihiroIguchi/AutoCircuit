@@ -1049,3 +1049,26 @@ def test_every_response_above_parses_as_json_and_re_dumps_without_allow_nan() ->
     for response_text in responses:
         parsed = json.loads(response_text)
         _assert_wire_safe(parsed)
+
+
+def test_a_missing_payload_key_is_named_in_the_error() -> None:
+    parsed = json.loads(handle(json.dumps({"op": "discover_screen"})))
+    assert not parsed["ok"]
+    assert "'job'" in parsed["error"]["message"]
+    assert "missing" in parsed["error"]["message"]
+
+
+def test_a_string_pool_other_than_auto_is_refused() -> None:
+    spectrum = simulate(
+        "R1-p(R2,C1)",
+        log_frequencies(1e0, 1e6, 8),
+        {"R1.R": 20.0, "R2.R": 1e3, "C1.C": 1e-8},
+        noise=0.0,
+        seed=0,
+    )
+    parsed = json.loads(
+        handle(json.dumps({"op": "discover_start", "spectrum": spectrum.to_wire(), "pool": "RC"}))
+    )
+    assert not parsed["ok"]
+    assert "pool" in parsed["error"]["message"]
+    assert "auto" in parsed["error"]["message"]

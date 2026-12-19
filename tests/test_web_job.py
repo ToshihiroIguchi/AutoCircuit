@@ -1192,3 +1192,28 @@ def test_the_genetic_fallback_in_the_browser_matches_discover_mode_auto() -> Non
     assert _without_clocks(json.loads(artifact["content"])) == _without_clocks(
         reference.to_dict()
     )
+
+
+def test_a_duplicated_screen_submission_is_refused_not_double_counted() -> None:
+    spectrum = _semicircle()
+    job = job_module.DiscoveryJob(spectrum, pool=POOL, exhaustive_limit=2)
+    tasks = job.next_screen()
+    assert tasks is not None
+    job.submit_screen([1.0] * len(tasks))
+    before = job.screened
+    with pytest.raises(ValueError, match="already"):
+        job.submit_screen([1.0] * len(tasks))
+    assert job.screened == before
+
+
+def test_a_duplicated_refit_submission_is_refused() -> None:
+    spectrum = _semicircle()
+    driver = Driver(spectrum, pool=list(POOL), exhaustive_limit=2)
+    driver.screen()
+    job = job_module.current(driver.id)
+    tasks = job.next_refit()
+    assert tasks is not None
+    outcomes: list[Any] = [None] * len(tasks)
+    job.submit_refit(outcomes)
+    with pytest.raises(ValueError, match="already"):
+        job.submit_refit(outcomes)

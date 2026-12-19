@@ -477,7 +477,12 @@ def canonical_form(node: Node) -> str:
 
 
 def _canonicalize_values(node: Node, values: Float, start: int) -> int:
-    """Sort the value blocks of identical sibling branches; returns the params consumed."""
+    """Sort the value blocks of identical sibling branches; returns the params consumed.
+
+    Siblings are grouped by an order-preserving structural key (the unlabelled format string), so
+    only branches whose leaf-code layout is identical exchange blocks; `p(R,C)` and `p(C,R)` have
+    the same canonical form but different parameter layouts and must not be permuted.
+    """
     if isinstance(node, ElementNode):
         return elements.get(node.code).n_params
 
@@ -485,7 +490,7 @@ def _canonicalize_values(node: Node, values: Float, start: int) -> int:
     pos = start
     for child in node.children:
         length = _canonicalize_values(child, values, pos)
-        spans.append((_canonical(child), pos, length))
+        spans.append((_format(child, False), pos, length))
         pos += length
 
     groups: dict[str, list[tuple[int, int]]] = {}

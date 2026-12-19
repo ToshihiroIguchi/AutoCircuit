@@ -154,7 +154,12 @@ def synthesize_ladder(
         # Column scaling keeps the solve conditioned; NNLS is unaffected by positive scaling.
         norms = np.linalg.norm(a, axis=0)
         norms[norms == 0.0] = 1.0
-        scaled, _ = nnls(a / norms, b, maxiter=10 * a.shape[1])
+        try:
+            scaled, _ = nnls(a / norms, b, maxiter=10 * a.shape[1])
+        except (RuntimeError, ValueError) as exc:
+            raise ValueError(
+                f"{form.upper()} ladder synthesis failed with {k} sections: {exc}"
+            ) from exc
         coefficients = scaled / norms
 
         ladder = _to_ladder(coefficients, tau, form, f_min, f_max)
@@ -273,7 +278,7 @@ class _NetlistBuilder:
     ) -> None:
         self.lines.append(
             f"* {label} ({element.name}) -> {ladder.form.upper()} ladder, "
-            f"{ladder.n_sections} sections, max error {ladder.max_relative_error:.3%} "
+            f"{ladder.n_sections} sections, per-element max error {ladder.max_relative_error:.3%} "
             f"over {_fmt(ladder.f_min)} Hz .. {_fmt(ladder.f_max)} Hz"
         )
         if ladder.max_relative_error > self.error_target:

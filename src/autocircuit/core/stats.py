@@ -367,7 +367,7 @@ def information_criteria(
         # Two residuals is not a spectrum, but a criterion that inverts its own penalty on a
         # degenerate input should say so rather than return a number.
         "hqc": (
-            deviance + 2.0 * k * math.log(log_n) if log_n > 0.0 else math.nan
+            deviance + 2.0 * k * math.log(log_n) if log_n > 1.0 else math.nan
         ),
         "waic": waic,
         "p_waic": p_waic,

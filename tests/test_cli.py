@@ -372,6 +372,35 @@ def test_discover_mode_evolve_does_not_claim_completeness(
     assert "sampled, not exhaustive" in out
 
 
+def test_discover_mode_evolve_works_with_no_extra_flags(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The CLI defaults for --max-params/--exhaustive-limit/--growth-width must not trip evolve."""
+    data = _simulate_discover_csv(tmp_path)
+
+    rc = main(
+        ["discover", str(data), "--mode", "evolve", "--no-validate", "--time-limit", "5",
+         "--generations", "2", "--population", "8", "--max-elements", "3"]
+    )
+    assert rc == 0
+    assert "sampled, not exhaustive" in capsys.readouterr().out
+
+
+def test_discover_mode_evolve_with_max_params_exits_2_without_a_traceback(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = _simulate_discover_csv(tmp_path)
+
+    rc = main(
+        ["discover", str(data), "--mode", "evolve", "--no-validate", "--max-params", "4",
+         "--pool", "R,C", "--max-elements", "3"]
+    )
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert err.startswith("error: ")
+    assert "Traceback" not in err
+
+
 def test_discover_with_an_invalid_mode_exits_non_zero(tmp_path: Path) -> None:
     data = _simulate_discover_csv(tmp_path)
 
@@ -506,3 +535,18 @@ def test_param_option_without_an_equals_sign_raises_systemexit(tmp_path: Path) -
     out = tmp_path / "unused2.csv"
     with pytest.raises(SystemExit):
         main(["simulate", "-c", "R1", "-p", "R1.R", "-o", str(out)])
+
+
+def test_bad_data_file_prints_error_not_traceback(tmp_path: Path, capsys) -> None:  # type: ignore[no-untyped-def]
+    bad = tmp_path / "bad.csv"
+    bad.write_text("foo,bar\n1,2\n", encoding="utf-8")
+    rc = main(["validate", str(bad)])
+    assert rc == 2
+    assert capsys.readouterr().err.startswith("error:")
+
+
+def test_unused_hint_warning_is_printed(tmp_path: Path, capsys) -> None:  # type: ignore[no-untyped-def]
+    s1p = tmp_path / "c.s1p"
+    s1p.write_text("# HZ S RI R 50\n1000 -0.8 -0.57\n10000 -0.99 -0.06\n", encoding="utf-8")
+    main(["validate", str(s1p), "--negate-imag"])
+    assert "negate_imag" in capsys.readouterr().out

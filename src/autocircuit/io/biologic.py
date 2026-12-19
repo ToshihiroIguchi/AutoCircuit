@@ -29,8 +29,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from autocircuit.core.spectrum import Spectrum
+from autocircuit.io._common import add_warning
 from autocircuit.io.errors import ColumnMappingError
 from autocircuit.io.generic_csv import _try_float
+
+USED_HINTS: frozenset[str] = frozenset()
 
 _HEADER_COUNT_RE = re.compile(r"nb header lines\s*:\s*(\d+)", re.IGNORECASE)
 
@@ -120,6 +123,7 @@ def _parse(lines: list[str], p: Path) -> _Parsed:
     reals: list[float] = []
     imags: list[float] = []
     cycles: list[float | None] = []
+    n_dropped = 0
     for line in lines[header_count:]:
         if not line.strip():
             continue
@@ -130,6 +134,9 @@ def _parse(lines: list[str], p: Path) -> _Parsed:
         re_val = _try_float(tokens[re_idx])
         im_val = _try_float(tokens[im_idx])
         if f_val is None or re_val is None or im_val is None:
+            continue
+        if not (np.isfinite(f_val) and f_val > 0.0 and np.isfinite(re_val) and np.isfinite(im_val)):
+            n_dropped += 1
             continue
         freqs.append(f_val)
         reals.append(re_val)
@@ -143,6 +150,11 @@ def _parse(lines: list[str], p: Path) -> _Parsed:
         raise ColumnMappingError(f"No parsable data rows found in BioLogic file {p}")
 
     metadata = _harvest_metadata(lines, header_count)
+    if n_dropped:
+        add_warning(
+            metadata,
+            f"Dropped {n_dropped} row(s) with frequency <= 0 or a non-finite value.",
+        )
     metadata["imag_sign_convention"] = (
         "negated ('-Im(Z)/Ohm' column, EC-Lab's positive-up convention)"
         if negate

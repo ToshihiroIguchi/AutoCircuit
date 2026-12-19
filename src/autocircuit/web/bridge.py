@@ -321,7 +321,11 @@ def _op_discover_start(payload: dict[str, Any]) -> dict[str, Any]:
     # and never widen it, whatever the residuals said.
     requested = payload.get("pool")
     if isinstance(requested, str):
-        requested = None if requested == "auto" else [requested]
+        if requested != "auto":
+            raise ValueError(
+                f"pool must be a list of element codes or \"auto\", not {requested!r}"
+            )
+        requested = None
     started = job.DiscoveryJob(
         Spectrum.from_wire(payload["spectrum"]),
         pool=None if not requested else tuple(requested),
@@ -799,3 +803,34 @@ OPERATIONS: dict[str, Operation] = {
     "drt": _op_drt,
     "export": _op_export,
 }
+
+
+class _MissingPayloadKey(KeyError):
+    """A key the operation read from its own payload and did not find."""
+
+
+class _Payload(dict[str, Any]):
+    """The operation's payload, marking a failed top-level lookup as its own error type so it
+    can be told apart from a KeyError raised by a lookup anywhere else (an element registry,
+    a nested dict), which must surface unchanged."""
+
+    def __missing__(self, key: str) -> Any:
+        raise _MissingPayloadKey(key)
+
+
+def _naming_missing_keys(name: str, operation: Operation) -> Operation:
+    """Wrap *operation* so a missing payload key is reported by name, not as a bare KeyError."""
+
+    def wrapped(payload: dict[str, Any]) -> Any:
+        try:
+            return operation(_Payload(payload))
+        except _MissingPayloadKey as exc:
+            key = exc.args[0] if exc.args else None
+            raise ValueError(
+                f"operation {name!r} is missing the required payload key {key!r}"
+            ) from None
+
+    return wrapped
+
+
+OPERATIONS = {name: _naming_missing_keys(name, op) for name, op in OPERATIONS.items()}
