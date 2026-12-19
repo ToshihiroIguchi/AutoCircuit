@@ -83,6 +83,8 @@ def encode_payload(value: Any) -> Any:
         return {key: encode_payload(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [encode_payload(item) for item in value]
+    if isinstance(value, np.generic):
+        return encode_payload(value.item())
     if isinstance(value, float):
         return encode_float(value)
     return value

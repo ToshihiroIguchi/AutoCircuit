@@ -409,8 +409,11 @@ def _remove_leaves(node: Node, keep: frozenset[int], cursor: list[int]) -> Node 
         index = cursor[0]
         cursor[0] = index + 1
         return node if index in keep else None
-    kept = [child for child in (_remove_leaves(c, keep, cursor) for c in node.children)
-            if child is not None]
+    kept = [
+        child
+        for child in (_remove_leaves(c, keep, cursor) for c in node.children)
+        if child is not None
+    ]
     if not kept:
         return None
     return series(*kept) if isinstance(node, Series) else parallel(*kept)
@@ -767,9 +770,7 @@ def _attainable(node: Node, end: End, budget: int) -> tuple[tuple[_Band, int], .
     return acc
 
 
-def endpoint_exponents(
-    node: Node, end: End, budget: int = DEFAULT_DEGENERACY_BUDGET
-) -> _Band:
+def endpoint_exponents(node: Node, end: End, budget: int = DEFAULT_DEGENERACY_BUDGET) -> _Band:
     """Convex hull of the log-log |Z| slopes ``node`` can show at one edge of the window.
 
     Pure shorts and opens are excluded from the hull: they describe a network with no finite
@@ -882,9 +883,7 @@ class EndpointBehaviour:
     @property
     def active(self) -> bool:
         """False when neither edge constrains anything, so filtering is a no-op."""
-        return any(
-            math.isfinite(edge) for band in (self.low_band, self.high_band) for edge in band
-        )
+        return any(math.isfinite(edge) for band in (self.low_band, self.high_band) for edge in band)
 
     def describe(self) -> str:
         return (

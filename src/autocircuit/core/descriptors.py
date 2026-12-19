@@ -134,6 +134,11 @@ class PoolChoice:
     """Longest 45-degree run the spectrum shows. Always measured, since it needs no search."""
     residual_runs_z: float
     """Runs z of the best base-pool fit, or NaN when no completed search could supply one."""
+    unsearched: tuple[str, ...] = ()
+    """Codes the widening admitted but the search never used, because the time budget was
+    already spent. Kept apart from ``added`` (which would claim a search that did not happen)
+    and from ``rejected`` (they were not rejected). Not in :meth:`to_dict`, so the wire payload
+    is unchanged; it only changes :meth:`sentence`."""
 
     @property
     def pool(self) -> tuple[str, ...]:
@@ -180,9 +185,7 @@ class PoolChoice:
             # An unconstrained edge is null rather than Infinity: `json.dumps` writes
             # `-Infinity` for a float infinity, which Python reads back and no other parser
             # accepts -- including the browser's, which reads this same report.
-            "low_band": [
-                edge if math.isfinite(edge) else None for edge in self.low_band
-            ],
+            "low_band": [edge if math.isfinite(edge) else None for edge in self.low_band],
             "diffusion_decades": self.diffusion_decades,
             "residual_runs_z": (
                 self.residual_runs_z if math.isfinite(self.residual_runs_z) else None
@@ -198,8 +201,9 @@ class PoolChoice:
         if self.triggered == "unasked":
             return (
                 f"Pool: {base}, with the diffusion elements ({family}) left out. "
-                f"{self._evidence()} -- and the other half of that check is a completed "
-                "exhaustive search, which this run did not do -- so their absence here is not "
+                f"{self._evidence()} -- and the other half of that check is a completed fit of "
+                "this pool to read the residual from, which this run did not produce -- so their "
+                "absence here is not "
                 f"evidence against them. {self._left_out()}"
             )
         if self.triggered == "no":
@@ -207,6 +211,13 @@ class PoolChoice:
                 f"Pool: {base}. {self._evidence()}, so the diffusion elements ({family}) were "
                 "considered and not needed. They were never fitted, so this report is not "
                 f"evidence against them either. {self._left_out()}"
+            )
+        if not self.added and self.unsearched:
+            return (
+                f"Pool: {base}. {self._evidence()}, so {', '.join(self.unsearched)} was admitted "
+                f"by {self._band()}, but the time budget was spent before the widened pool could "
+                "be searched, so this report covers the base pool only and is not evidence "
+                f"against them. {self._left_out()}"
             )
         if not self.added:
             return (
@@ -249,9 +260,7 @@ class PoolChoice:
         """
         lo, hi = self.low_band
         if not (math.isfinite(lo) and math.isfinite(hi)):
-            return (
-                "a low-frequency limit the sweep never reaches, which rules nothing out"
-            )
+            return "a low-frequency limit the sweep never reaches, which rules nothing out"
         return f"a measured low-frequency exponent of [{lo:+.2f}, {hi:+.2f}]"
 
     def _left_out(self) -> str:
@@ -331,9 +340,7 @@ def choose_pool(
     behaviour = EndpointBehaviour.from_spectrum(spectrum)
     decades = diffusion_branch_decades(spectrum)
     shape_asks = decades >= DIFFUSION_RUN_DECADES
-    residual_asks = (
-        False if math.isnan(residual_runs_z) else residual_runs_z < POOL_WIDENING_RUNS_Z
-    )
+    residual_asks = False if math.isnan(residual_runs_z) else residual_runs_z < POOL_WIDENING_RUNS_Z
 
     if not (shape_asks or residual_asks):
         # A search that never ran cannot report having checked. The shape half *was* checked
@@ -349,8 +356,7 @@ def choose_pool(
         return PoolChoice(
             base=base,
             added=(),
-            rejected=tuple((code, reason) for code in WIDENING_CANDIDATES)
-            + (("W", _REDUNDANT),),
+            rejected=tuple((code, reason) for code in WIDENING_CANDIDATES) + (("W", _REDUNDANT),),
             low_band=behaviour.low_band,
             diffusion_decades=decades,
             residual_runs_z=residual_runs_z,
@@ -440,9 +446,7 @@ def diffusion_branch_decades(
     return best
 
 
-def is_diffusion_shaped(
-    spectrum: Spectrum, *, min_decades: float = DIFFUSION_RUN_DECADES
-) -> bool:
+def is_diffusion_shaped(spectrum: Spectrum, *, min_decades: float = DIFFUSION_RUN_DECADES) -> bool:
     """Whether the spectrum's own shape asks for the diffusion elements.
 
     **This is the second of two triggers and neither one is sufficient**, which is a

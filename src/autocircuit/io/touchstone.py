@@ -7,8 +7,12 @@ converts S/Z/Y network parameters to impedance:
 * 1-port S: ``Z = z0 * (1 + S11) / (1 - S11)``
 * 2-port S, ``port_config="series_thru"`` (default): ``Z = 2 * z0 * (1 - S21) / S21``
 * 2-port S, ``port_config="shunt_thru"``: ``Z = z0 * S21 / (2 * (1 - S21))``
-* Z parameter: normalized to z0 by spec, so ``Z = z0 * S_entry`` unless ``normalized=False``.
-* Y parameter: ``Z = z0 / Y_entry`` (Y normalized) or ``Z = 1 / Y_entry`` if ``normalized=False``.
+* Z parameter: Version 1.x files normalise Z/Y data to the option-line reference resistance,
+  so ``Z = z0 * entry``; Version 2.0/2.1 files do **not** normalise G/H/Y/Z data (Touchstone
+  2.1 specification), so ``Z = entry``. Override with ``normalized=True/False``.
+* Y parameter: ``Z = z0 / Y_entry`` (v1, normalised) or ``Z = 1 / Y_entry`` (v2, not normalised).
+* 2-port column order: S11 S21 S12 S22 by default (and always in v1); a v2 file declaring
+  ``[Two-Port Data Order] 12_21`` uses S11 S12 S21 S22.
 
 ``port_config`` is exposed as a hint; when a 2-port S-parameter file leaves it unset, this
 module defaults to "series_thru" and records a warning in ``metadata["warnings"]`` noting
@@ -27,12 +31,16 @@ import numpy as np
 from numpy.typing import NDArray
 
 from autocircuit.core.spectrum import Spectrum
+from autocircuit.io._common import drop_invalid_rows
 from autocircuit.io.errors import IOFormatError
 
 _FREQ_MULT = {"HZ": 1.0, "KHZ": 1e3, "MHZ": 1e6, "GHZ": 1e9}
 _PARAMETERS = {"S", "Z", "Y", "G", "H"}
 _FORMATS = {"RI", "MA", "DB"}
 _PORTS_RE = re.compile(r"\.[a-z](\d+)p$", re.IGNORECASE)
+
+
+USED_HINTS = frozenset({"n_ports", "port_config", "normalized"})
 
 
 def read(path: str | Path, **hints: Any) -> Spectrum:
@@ -95,6 +103,11 @@ def read(path: str | Path, **hints: Any) -> Spectrum:
             f"No Touchstone option line ('#...') found in {p}; using defaults GHZ S MA R 50"
         )
 
+    is_v2 = bracket_metadata.get("version", "").strip().startswith("2")
+    data_order = bracket_metadata.get("two-port_data_order", "").strip().upper()
+    if data_order and data_order not in ("12_21", "21_12"):
+        raise IOFormatError(f"Unknown [Two-Port Data Order] {data_order!r} in {p}")
+
     n_ports_hint = hints.get("n_ports")
     if n_ports_hint is not None:
         n_ports = int(n_ports_hint)
@@ -135,7 +148,8 @@ def read(path: str | Path, **hints: Any) -> Spectrum:
     if parameter == "S":
         if n_ports == 1:
             s11 = complex_matrix[:, 0]
-            z = z0 * (1.0 + s11) / (1.0 - s11)
+            with np.errstate(all="ignore"):
+                z = z0 * (1.0 + s11) / (1.0 - s11)
             metadata["port_config"] = "one_port"
         elif n_ports == 2:
             port_config = hints.get("port_config")
@@ -146,12 +160,17 @@ def read(path: str | Path, **hints: Any) -> Spectrum:
                     "'series_thru'. Use port_config='shunt_thru' for low-ESR/low-impedance "
                     "devices such as capacitors measured near resonance."
                 )
-            # Touchstone 2-port column order: S11, S21, S12, S22.
-            s21 = complex_matrix[:, 1]
+            # Touchstone 2-port column order: S11, S21, S12, S22 (always in v1; in v2 it is
+            # declared by [Two-Port Data Order], where 12_21 means S11, S12, S21, S22).
+            swapped = is_v2 and data_order == "12_21"
+            s21 = complex_matrix[:, 2 if swapped else 1]
+            metadata["two_port_data_order"] = "12_21" if swapped else "21_12"
             if port_config == "series_thru":
-                z = 2.0 * z0 * (1.0 - s21) / s21
+                with np.errstate(all="ignore"):
+                    z = 2.0 * z0 * (1.0 - s21) / s21
             elif port_config == "shunt_thru":
-                z = z0 * s21 / (2.0 * (1.0 - s21))
+                with np.errstate(all="ignore"):
+                    z = z0 * s21 / (2.0 * (1.0 - s21))
             else:
                 raise IOFormatError(f"Unknown port_config {port_config!r} in {p}")
             metadata["port_config"] = port_config
@@ -166,13 +185,14 @@ def read(path: str | Path, **hints: Any) -> Spectrum:
                 f"{parameter}-parameter to impedance conversion is only implemented for "
                 f"1-port Touchstone files (got {n_ports} ports) in {p}"
             )
-        normalized = hints.get("normalized", True)
+        normalized = bool(hints.get("normalized", not is_v2))
         entry = complex_matrix[:, 0]
         if parameter == "Z":
             z = entry * z0 if normalized else entry
         else:
-            y = entry / z0 if normalized else entry
-            z = 1.0 / y
+            with np.errstate(all="ignore"):
+                y = entry / z0 if normalized else entry
+                z = 1.0 / y
         metadata["port_config"] = "one_port"
         metadata["normalized"] = bool(normalized)
     else:
@@ -184,7 +204,10 @@ def read(path: str | Path, **hints: Any) -> Spectrum:
         "derived from Touchstone network-parameter conversion (R + jX convention)"
     )
 
-    return Spectrum.from_parts(freqs_hz, z.real, z.imag, metadata)
+    freqs_hz, (re_arr, im_arr) = drop_invalid_rows(
+        freqs_hz, [np.asarray(z.real), np.asarray(z.imag)], metadata, p
+    )
+    return Spectrum.from_parts(freqs_hz, re_arr, im_arr, metadata)
 
 
 def read_many(path: str | Path, **hints: Any) -> list[Spectrum]:

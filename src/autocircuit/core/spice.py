@@ -86,9 +86,7 @@ class Ladder:
         return z
 
 
-def _design_columns(
-    omega: Float, tau: Float, form: Literal["rc", "rl"]
-) -> tuple[Complex, int]:
+def _design_columns(omega: Float, tau: Float, form: Literal["rc", "rl"]) -> tuple[Complex, int]:
     """Basis functions of the Foster form; returns the matrix and the reactive column index."""
     columns: list[Complex] = [np.ones_like(omega, dtype=np.complex128)]
     if form == "rc":
@@ -131,9 +129,7 @@ def synthesize_ladder(
         raise ValueError("require 0 < f_min < f_max")
 
     margin = 10.0**BAND_MARGIN_DECADES
-    omega = 2.0 * np.pi * np.logspace(
-        math.log10(f_min), math.log10(f_max), SYNTHESIS_POINTS
-    )
+    omega = 2.0 * np.pi * np.logspace(math.log10(f_min), math.log10(f_max), SYNTHESIS_POINTS)
     target = impedance(omega)
     weight = 1.0 / np.abs(target)
 
@@ -154,7 +150,12 @@ def synthesize_ladder(
         # Column scaling keeps the solve conditioned; NNLS is unaffected by positive scaling.
         norms = np.linalg.norm(a, axis=0)
         norms[norms == 0.0] = 1.0
-        scaled, _ = nnls(a / norms, b, maxiter=10 * a.shape[1])
+        try:
+            scaled, _ = nnls(a / norms, b, maxiter=10 * a.shape[1])
+        except (RuntimeError, ValueError) as exc:
+            raise ValueError(
+                f"{form.upper()} ladder synthesis failed with {k} sections: {exc}"
+            ) from exc
         coefficients = scaled / norms
 
         ladder = _to_ladder(coefficients, tau, form, f_min, f_max)
@@ -204,8 +205,15 @@ def _fmt(value: float) -> str:
 class _NetlistBuilder:
     """Walks the circuit tree, allocating nodes and emitting device lines."""
 
-    def __init__(self, circuit: Circuit, values: Float, f_min: float, f_max: float,
-                 error_target: float, max_sections: int) -> None:
+    def __init__(
+        self,
+        circuit: Circuit,
+        values: Float,
+        f_min: float,
+        f_max: float,
+        error_target: float,
+        max_sections: int,
+    ) -> None:
         self.circuit = circuit
         self.values = values
         self.f_min = f_min
@@ -253,9 +261,7 @@ class _NetlistBuilder:
 
         form: Literal["rc", "rl"] = "rc" if element.spice_form == "rc" else "rl"
 
-        def _impedance(
-            w: Float, e: elements.Element = element, v: Float = values
-        ) -> Complex:
+        def _impedance(w: Float, e: elements.Element = element, v: Float = values) -> Complex:
             return e.impedance(w, v)
 
         ladder = synthesize_ladder(
@@ -273,7 +279,7 @@ class _NetlistBuilder:
     ) -> None:
         self.lines.append(
             f"* {label} ({element.name}) -> {ladder.form.upper()} ladder, "
-            f"{ladder.n_sections} sections, max error {ladder.max_relative_error:.3%} "
+            f"{ladder.n_sections} sections, per-element max error {ladder.max_relative_error:.3%} "
             f"over {_fmt(ladder.f_min)} Hz .. {_fmt(ladder.f_max)} Hz"
         )
         if ladder.max_relative_error > self.error_target:
@@ -291,7 +297,8 @@ class _NetlistBuilder:
         if ladder.reactive_series > 0.0:
             terminal = self.new_node()
             prefix, value = (
-                ("C", ladder.reactive_series) if ladder.form == "rc"
+                ("C", ladder.reactive_series)
+                if ladder.form == "rc"
                 else ("L", ladder.reactive_series)
             )
             self.lines.append(f"{prefix}_{label}_s {previous} {terminal} {_fmt(value)}")
@@ -370,7 +377,8 @@ def to_netlist(
         The netlist text.
     """
     array = (
-        circuit.values_array(values) if isinstance(values, dict)
+        circuit.values_array(values)
+        if isinstance(values, dict)
         else np.asarray(values, dtype=np.float64)
     )
     builder = _NetlistBuilder(circuit, array, f_min, f_max, error_target, max_sections)

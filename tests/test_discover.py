@@ -262,17 +262,13 @@ def test_seed_circuits_are_evaluated() -> None:
         noise=0.005,
         seed=0,
     )
-    result = discover(
-        data, pool=("R", "C"), seed=0, seeds=("R1-p(R2,C1)",), **FAST_EVOLVE
-    )
+    result = discover(data, pool=("R", "C"), seed=0, seeds=("R1-p(R2,C1)",), **FAST_EVOLVE)
     target = Circuit.parse("R1-p(R2,C1)").canonical_form()
     assert target in [c.circuit.canonical_form() for c in result.candidates]
 
 
 def test_element_pool_is_respected() -> None:
-    data = simulate(
-        "p(R1,C1)", log_frequencies(1e0, 1e6, 8), {"R1.R": 1e3, "C1.C": 1e-8}, seed=0
-    )
+    data = simulate("p(R1,C1)", log_frequencies(1e0, 1e6, 8), {"R1.R": 1e3, "C1.C": 1e-8}, seed=0)
     result = discover(data, pool=("R", "C"), seed=0, **FAST)
     for candidate in result.candidates:
         for leaf in candidate.circuit.leaves:
@@ -426,17 +422,13 @@ def test_by_criterion_decline_reason_is_unresolved_when_it_really_is() -> None:
 
 
 def test_recommendation_is_on_the_pareto_front() -> None:
-    data = simulate(
-        "p(R1,C1)", log_frequencies(1e0, 1e6, 8), {"R1.R": 1e3, "C1.C": 1e-8}, seed=0
-    )
+    data = simulate("p(R1,C1)", log_frequencies(1e0, 1e6, 8), {"R1.R": 1e3, "C1.C": 1e-8}, seed=0)
     result = discover(data, pool=("R", "C"), seed=0, **FAST)
     assert result.recommended in result.pareto
 
 
 def test_summary_reports_the_degeneracy_caveat() -> None:
-    data = simulate(
-        "p(R1,C1)", log_frequencies(1e0, 1e6, 8), {"R1.R": 1e3, "C1.C": 1e-8}, seed=0
-    )
+    data = simulate("p(R1,C1)", log_frequencies(1e0, 1e6, 8), {"R1.R": 1e3, "C1.C": 1e-8}, seed=0)
     text = discover(data, pool=("R", "C"), seed=0, **FAST).summary()
     assert "Pareto front" in text
     assert "degenerate" in text
@@ -446,9 +438,7 @@ def test_summary_reports_the_degeneracy_caveat() -> None:
 def test_candidate_serialises() -> None:
     import json
 
-    data = simulate(
-        "p(R1,C1)", log_frequencies(1e0, 1e6, 8), {"R1.R": 1e3, "C1.C": 1e-8}, seed=0
-    )
+    data = simulate("p(R1,C1)", log_frequencies(1e0, 1e6, 8), {"R1.R": 1e3, "C1.C": 1e-8}, seed=0)
     result = discover(data, pool=("R", "C"), seed=0, **FAST)
     assert result.best is not None
     payload: Candidate = result.best
@@ -912,16 +902,19 @@ def test_the_mutation_weights_choose_the_operator_and_default_to_the_shipped_tup
     rng = np.random.default_rng(0)
     node = Circuit.parse("R1-C1-p(R2,C2)").root
 
-    retype_only = [mutate(node, rng, ("R", "C", "L"), 6, weights=(1.0, 0.0, 0.0, 0.0))
-                   for _ in range(20)]
+    retype_only = [
+        mutate(node, rng, ("R", "C", "L"), 6, weights=(1.0, 0.0, 0.0, 0.0)) for _ in range(20)
+    ]
     assert all(count_elements(child) == 4 for child in retype_only)
 
-    delete_only = [mutate(node, rng, ("R", "C", "L"), 6, weights=(0.0, 0.0, 0.0, 1.0))
-                   for _ in range(20)]
+    delete_only = [
+        mutate(node, rng, ("R", "C", "L"), 6, weights=(0.0, 0.0, 0.0, 1.0)) for _ in range(20)
+    ]
     assert all(count_elements(child) == 3 for child in delete_only)
 
-    insert_only = [mutate(node, rng, ("R", "C", "L"), 6, weights=(0.0, 0.5, 0.5, 0.0))
-                   for _ in range(20)]
+    insert_only = [
+        mutate(node, rng, ("R", "C", "L"), 6, weights=(0.0, 0.5, 0.5, 0.0)) for _ in range(20)
+    ]
     assert all(count_elements(child) == 5 for child in insert_only)
 
     assert discover_module.MUTATION_WEIGHTS == (0.35, 0.25, 0.25, 0.15)
@@ -957,9 +950,7 @@ def test_motif_rate_inserts_two_elements_instead_of_one() -> None:
     assert all(count_elements(child) == 3 for child in one_at_a_time)
 
     # The default (no `motif_rate` argument at all) is the same as passing 0.0 explicitly.
-    default_rate = [
-        mutate(node, rng, ("R", "C", "L"), 8, weights=insert_only) for _ in range(20)
-    ]
+    default_rate = [mutate(node, rng, ("R", "C", "L"), 8, weights=insert_only) for _ in range(20)]
     assert all(count_elements(child) == 3 for child in default_rate)
     assert discover_module.MOTIF_RATE == 0.0
 
@@ -1026,7 +1017,12 @@ def test_neither_step_five_knob_nor_motif_rate_is_reachable_from_discover() -> N
 
     taken = set(inspect.signature(discover).parameters)
     assert not taken & {
-        "weights", "mutation_weights", "parsimony", "parsimony_scaling", "motif_rate", "motif",
+        "weights",
+        "mutation_weights",
+        "parsimony",
+        "parsimony_scaling",
+        "motif_rate",
+        "motif",
     }
     assert discover_module.PARSIMONY_SCALING == 0.0
 

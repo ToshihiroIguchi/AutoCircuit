@@ -111,16 +111,21 @@ def test_ladder_meets_accuracy_target(code: str, values: np.ndarray, form: str) 
         lambda w: element.impedance(w, values), f_min, f_max, form, error_target=0.01
     )
     omega = 2 * np.pi * np.logspace(np.log10(f_min), np.log10(f_max), 500)
-    error = np.max(np.abs(ladder.impedance(omega) - element.impedance(omega, values))
-                   / np.abs(element.impedance(omega, values)))
+    error = np.max(
+        np.abs(ladder.impedance(omega) - element.impedance(omega, values))
+        / np.abs(element.impedance(omega, values))
+    )
     assert error <= 0.01, f"{code} ladder error {error:.3%}"
     assert ladder.max_relative_error <= 0.01
 
 
-@pytest.mark.parametrize(("code", "values", "form"), [
-    ("CPE", np.array([1e-6, 0.5]), "rc"),
-    ("SKINF", np.array([2e-5, 0.5]), "rl"),
-])
+@pytest.mark.parametrize(
+    ("code", "values", "form"),
+    [
+        ("CPE", np.array([1e-6, 0.5]), "rc"),
+        ("SKINF", np.array([2e-5, 0.5]), "rl"),
+    ],
+)
 def test_ladder_sections_are_passive(code: str, values: np.ndarray, form: str) -> None:
     """Non-negative least squares must never emit a negative R, C or L."""
     element = REGISTRY[code]

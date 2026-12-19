@@ -20,6 +20,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from autocircuit.core.spectrum import Spectrum
+from autocircuit.io._common import drop_invalid_rows
 from autocircuit.io.errors import ColumnMappingError
 from autocircuit.io.generic_csv import _detect_delimiter, _split_line, _try_float
 
@@ -34,6 +35,8 @@ def _classify_zview_header(token: str) -> str | None:
         return "re"
     if t in ("z''", "zim", "z imag", "zi"):
         return "im"
+    if t in ("-z''", "-zim", "-z imag", "-zi"):
+        return "im_neg"  # explicit leading minus: the column holds -Im(Z)
     return None
 
 
@@ -50,6 +53,9 @@ def _parse_meta_line(line: str) -> tuple[str | None, str]:
     if not key_norm:
         return None, s
     return key_norm, value.strip().strip('"')
+
+
+USED_HINTS = frozenset({"delimiter", "negate_imag"})
 
 
 def read(path: str | Path, **hints: Any) -> Spectrum:
@@ -86,11 +92,15 @@ def read(path: str | Path, **hints: Any) -> Spectrum:
         for idx, role in enumerate(col_roles):
             if role is not None and role not in idx_by_field:
                 idx_by_field[role] = idx
+        if "im_neg" in idx_by_field and "im" not in idx_by_field:
+            idx_by_field["im"] = idx_by_field["im_neg"]
         if not {"f", "re", "im"} <= idx_by_field.keys():
             raise ColumnMappingError(
                 f"Could not map ZView columns from header {header_tokens!r} in {p}"
             )
-        f_idx, re_idx, im_idx = idx_by_field["f"], idx_by_field["re"], idx_by_field["im"]
+        f_idx, re_idx = idx_by_field["f"], idx_by_field["re"]
+        im_idx = idx_by_field["im"]
+        header_negates_imag = col_roles[im_idx] == "im_neg"
     else:
         # No column-header row found: locate the first fully-numeric, >= 6 column row,
         # trying each candidate delimiter per line rather than committing to one delimiter
@@ -114,6 +124,7 @@ def read(path: str | Path, **hints: Any) -> Spectrum:
         meta_lines = [ln for i, ln in nonblank if i < data_start]
         data_lines = [ln for i, ln in nonblank if i >= data_start]
         f_idx, re_idx, im_idx = 0, 4, 5
+        header_negates_imag = False
 
     # Both branches above always set delimiter to a concrete string before falling through
     # here; this is just making that invariant visible to the type checker.
@@ -144,23 +155,26 @@ def read(path: str | Path, **hints: Any) -> Spectrum:
     if not freqs:
         raise ColumnMappingError(f"No parsable data rows found in ZView file {p}")
 
-    negate_imag = bool(hints.get("negate_imag", False))
+    hint = hints.get("negate_imag")
+    negate_imag = header_negates_imag if hint is None else bool(hint)
     im_arr: NDArray[np.float64] = np.asarray(imags, dtype=np.float64)
     if negate_imag:
         im_arr = -im_arr
 
-    metadata["imag_sign_convention"] = (
-        "negated by explicit hint (negate_imag=True)"
-        if negate_imag
-        else "as-is (ZPlot Z'' column already stores signed Im(Z))"
-    )
+    if hint is not None and negate_imag:
+        metadata["imag_sign_convention"] = "negated by explicit hint (negate_imag=True)"
+    elif negate_imag:
+        metadata["imag_sign_convention"] = "negated (header marks the column as -Im(Z))"
+    else:
+        metadata["imag_sign_convention"] = "as-is (ZPlot Z'' column already stores signed Im(Z))"
 
-    return Spectrum.from_parts(
+    f_arr, (re_arr, im_arr) = drop_invalid_rows(
         np.asarray(freqs, dtype=np.float64),
-        np.asarray(reals, dtype=np.float64),
-        im_arr,
+        [np.asarray(reals, dtype=np.float64), im_arr],
         metadata,
+        p,
     )
+    return Spectrum.from_parts(f_arr, re_arr, im_arr, metadata)
 
 
 def read_many(path: str | Path, **hints: Any) -> list[Spectrum]:

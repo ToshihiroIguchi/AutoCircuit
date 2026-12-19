@@ -116,9 +116,7 @@ def test_every_model_readout_is_an_invariant_quantity() -> None:
     circuit = "C1-R1-L1"
     params = {"C1.C": 1e-6, "R1.R": 0.05, "L1.L": 5e-9}
     data = _spectrum(circuit, params, 1e2, 1e8)
-    result = fit(
-        Circuit.parse(circuit), data, restarts=2, popsize=12, maxiter=120, seed=0
-    )
+    result = fit(Circuit.parse(circuit), data, restarts=2, popsize=12, maxiter=120, seed=0)
     report = fit_report(result, data, "model")
     assert report.model is not None
     assert report.model.readouts, "no readouts at all makes the check vacuous"
@@ -161,17 +159,13 @@ def test_esl_is_reported_where_the_part_turns_inductive_and_not_where_it_does_no
     data = _spectrum(
         "C1-R1-L1", {"C1.C": capacitance, "R1.R": 0.05, "L1.L": inductance}, 1e2, f_max
     )
-    result = fit(
-        Circuit.parse("C1-R1-L1"), data, restarts=2, popsize=12, maxiter=120, seed=0
-    )
+    result = fit(Circuit.parse("C1-R1-L1"), data, restarts=2, popsize=12, maxiter=120, seed=0)
     report = fit_report(result, data, "model")
     assert report.model is not None
     esl = {q.name: q for q in report.model.readouts}.get("inductance_at_f_max")
     assert esl is not None, "a capacitor above resonance must report an ESL"
     omega = 2 * math.pi * f_max
-    assert esl.value == pytest.approx(
-        inductance - 1.0 / (omega**2 * capacitance), rel=1e-3
-    )
+    assert esl.value == pytest.approx(inductance - 1.0 / (omega**2 * capacitance), rel=1e-3)
 
     cell = _spectrum("R1-p(R2,C1)", {"R1.R": 10.0, "R2.R": 100.0, "C1.C": 1e-6}, 1.0, 1e6)
     rc = fit(Circuit.parse("R1-p(R2,C1)"), cell, restarts=2, popsize=12, maxiter=120, seed=0)
@@ -183,9 +177,7 @@ def test_esl_is_reported_where_the_part_turns_inductive_and_not_where_it_does_no
 def test_the_esr_curve_stays_inside_the_measured_band() -> None:
     """Nothing in the model report is extrapolation; the band is the claim."""
     data = _spectrum("R1-p(R2,C1)", {"R1.R": 10.0, "R2.R": 100.0, "C1.C": 1e-6}, 1.0, 1e6)
-    result = fit(
-        Circuit.parse("R1-p(R2,C1)"), data, restarts=2, popsize=12, maxiter=120, seed=0
-    )
+    result = fit(Circuit.parse("R1-p(R2,C1)"), data, restarts=2, popsize=12, maxiter=120, seed=0)
     report = fit_report(result, data, "model")
     assert report.model is not None
     frequencies = [f for f, _ in report.model.esr_curve]

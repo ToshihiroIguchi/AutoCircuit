@@ -33,7 +33,7 @@ import multiprocessing.pool
 import time
 from collections.abc import Callable, Generator, Iterable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal, NamedTuple, cast
 
 import numpy as np
@@ -622,6 +622,13 @@ class DiscoveryResult:
     collapsing the two into one would either overclaim the wide pool or throw away what the
     narrow one actually covered.
     """
+    growth_width_used: int | None = None
+    """The ``growth_width`` the growth stage ran with; None when unknown or growth did not run.
+
+    Deliberately **not** serialised by :meth:`to_dict`: adding a key there changes the wire
+    payload EV5 fingerprints. It only feeds the growth sentence, which must print the width
+    actually used rather than the :data:`GROWTH_WIDTH` constant. None falls back to the constant.
+    """
     max_params: int | None = None
     """The parameter budget the caller asked for, or None on the (default) element axis.
 
@@ -837,7 +844,7 @@ class DiscoveryResult:
         knowledge of the sample.
         """
         classes: list[list[Candidate]] = []
-        for candidate in sorted(self.candidates, key=lambda c: c.score(self.criterion)):
+        for candidate in sorted(self.candidates, key=lambda c: _score_key(c, self.criterion)):
             for group in classes:
                 if _same_response(candidate, group[0]):
                     group.append(candidate)
@@ -878,6 +885,13 @@ class DiscoveryResult:
                 "build was ruled out before any fitting -- structurally inconsistent with the "
                 "data, or outside the element limit -- so this report is empty for want of "
                 "candidates, not because nothing fitted. Widen the pool or raise the limit."
+            )
+        if self.complete_up_to == 0 and self.max_params is not None and self.mode != "evolve":
+            return self._with_refit_note(
+                f"Coverage: the parameter budget of {self.max_params} admits no complete "
+                "element level, so the exhaustive stage covered nothing in full. Every "
+                "topology it reached was screened within that budget, but absence from this "
+                "report is not evidence against a topology."
             )
         if self.complete_up_to is None or self.complete_up_to < 1:
             if self.skeleton is not None:
@@ -974,9 +988,10 @@ class DiscoveryResult:
             return coverage
         if self.grown_to <= self.complete_up_to:
             return coverage
+        width = self.growth_width_used if self.growth_width_used else GROWTH_WIDTH
         return (
             f"{coverage} Above {self.complete_up_to} elements the search grew rather than "
-            f"enumerated: every one-element extension of the best {GROWTH_WIDTH} topologies of "
+            f"enumerated: every one-element extension of the best {width} topologies of "
             f"each completed size was evaluated, up to {self.grown_to} elements. That is not a "
             f"completeness claim -- a topology of {self.complete_up_to + 1} elements or more "
             "that is not one insertion away from those is absent because it was never "
@@ -1992,12 +2007,32 @@ def _same_response(a: Candidate, b: Candidate) -> bool:
     return bool(np.max(np.abs(za - zb) / magnitude) <= EQUIVALENCE_RTOL)
 
 
+def _score_key(candidate: Candidate, criterion: Criterion) -> float:
+    """Sort key for a candidate's score, with NaN mapped to ``inf``.
+
+    A NaN score (``waic`` with non-finite leverage, for one) compares False against everything,
+    so it is never dominated and orders arbitrarily. Mapping it to ``inf`` ranks it last and
+    lets any other candidate dominate it, as :func:`_refit_order` already does. Every other
+    value is returned unchanged -- including ``-inf``, which is what an exact fit (SSR == 0)
+    scores and which must stay the best rank, not the worst -- so no ordering that was
+    well-defined before moves.
+    """
+    value = candidate.score(criterion)
+    return math.inf if math.isnan(value) else value
+
+
 def pareto_front(
     candidates: Sequence[Candidate], criterion: Criterion = DEFAULT_CRITERION
 ) -> list[Candidate]:
     """Candidates not beaten on both complexity and the chosen criterion by any other."""
-    scores = {id(c): c.score(criterion) for c in candidates}
+    raw = {id(c): c.score(criterion) for c in candidates}
+    scores = {id(c): _score_key(c, criterion) for c in candidates}
     front: list[Candidate] = []
+    if any(not math.isnan(v) for v in raw.values()):
+        # A NaN score is not evidence of anything; with at least one scored competitor it is
+        # left off the front even when it is the simplest topology (nothing can dominate it
+        # otherwise, since every comparison with NaN is False).
+        candidates = [c for c in candidates if not math.isnan(raw[id(c)])]
     for candidate in candidates:
         mine = scores[id(candidate)]
         dominated = any(
@@ -2192,6 +2227,16 @@ def discover(
             "retypes elements, so the population is not confined to circuits containing "
             "one. Use mode='exhaustive'."
         )
+    # A parameter budget changes what the report may claim, so silently ignoring it under
+    # mode="evolve" would let a caller believe a budget applied; refuse it, as a skeleton is
+    # refused above. `exhaustive_limit` and `growth_width` are not refused: they are search-size
+    # knobs with no claim attached, existing callers (EV5's own fingerprint among them) pass
+    # them uniformly across modes, and mode="evolve" simply has no stage that uses them.
+    if mode == "evolve" and max_params is not None:
+        raise ValueError(
+            "mode='evolve' cannot honour max_params: the genetic search is bounded by "
+            "max_elements, not by a parameter budget. Use mode='exhaustive'."
+        )
     if frame is not None:
         # A seed is a hint that adds a circuit to the candidate list; a skeleton is a
         # constraint on what the list may contain. Asking for both is contradictory when the
@@ -2286,6 +2331,7 @@ def discover(
         max_params=max_params,
     )
     generations_run = 0
+    refit_progress: tuple[int, int] | None = None
     pool_choice: PoolChoice | None = None
     base_complete_up_to: int | None = None
     base_complete_up_to_params: int | None = None
@@ -2302,6 +2348,10 @@ def discover(
     if derive_pool:
         pool_choice = choose_pool(spectrum, residual_runs_z=_best_runs_z(candidates), base=codes)
         remaining = None if time_limit is None else time_limit - (time.perf_counter() - started)
+        if pool_choice.added and remaining is not None and remaining <= 0.0:
+            # The budget is spent, so the widened pool was never searched. Reporting its codes
+            # as "added" would claim a search that did not happen.
+            pool_choice = replace(pool_choice, added=(), unsearched=pool_choice.added)
         if pool_choice.added and (remaining is None or remaining > 0.0):
             base_complete_up_to = complete_up_to
             base_complete_up_to_params = complete_up_to_params
@@ -2379,7 +2429,10 @@ def discover(
                 final_restarts=final_restarts,
                 n_refine=refine,
                 time_limit=remaining,
-                seeds=[c.circuit.to_string() for c in candidates[:5]],
+                seeds=[
+                    c.circuit.to_string()
+                    for c in sorted(candidates, key=lambda c: _score_key(c, criterion))[:5]
+                ],
                 started=time.perf_counter(),
                 warm_accept=warm_accept,
                 criterion=criterion,
@@ -2389,8 +2442,11 @@ def discover(
             candidates = _unique_best(candidates + evolved.candidates, criterion)
             n_screened += evolved.n_evaluated
             generations_run = evolved.generations
+            # A fallback whose second tier was stopped part-way must keep saying so; dropping
+            # the field here erased the "only N of M have fitted parameters" warning.
+            refit_progress = evolved.refit_progress
 
-    candidates.sort(key=lambda c: c.score(criterion))
+    candidates.sort(key=lambda c: _score_key(c, criterion))
     return DiscoveryResult(
         candidates=candidates,
         pareto=pareto_front(candidates, criterion),
@@ -2405,6 +2461,8 @@ def discover(
         pool_choice=pool_choice,
         base_complete_up_to=base_complete_up_to,
         grown_to=grown_to,
+        growth_width_used=growth_width if grown_to is not None else None,
+        refit_progress=refit_progress,
         max_params=max_params,
         complete_up_to_params=complete_up_to_params,
         base_complete_up_to_params=base_complete_up_to_params,
@@ -2666,7 +2724,10 @@ def _best_runs_z(candidates: Sequence[Candidate]) -> float:
     either one is structure.
     """
     if not candidates:
-        return -math.inf
+        # NaN, not -inf: -inf compares below every threshold and read as "a perfectly
+        # systematic residual", which widened the pool and woke the genetic fallback for a
+        # run in which no fit existed at all.
+        return math.nan
     best = min(candidates, key=lambda c: c.result.chi2_reduced)
     residuals = best.result.residuals
     if residuals.size < 4:
@@ -2926,9 +2987,7 @@ def evolve_plan(
             return _WindowSlot(_Prepared(circuit, key, seen, known, warm), task)
         return None
 
-    def _merge(
-        slot: _WindowSlot, outcome: _EvolveOutcome
-    ) -> None:
+    def _merge(slot: _WindowSlot, outcome: _EvolveOutcome) -> None:
         p = slot.prepared
         polish_wire, search_wire = outcome
         polished = (
@@ -2977,7 +3036,7 @@ def _best_text(scored: Sequence[Candidate], criterion: Criterion) -> str | None:
     ``tracker.best_text`` for the tier-1 counterpart this mirrors."""
     if not scored:
         return None
-    return min(scored, key=lambda c: c.score(criterion)).circuit.to_string()
+    return min(scored, key=lambda c: _score_key(c, criterion)).circuit.to_string()
 
 
 def _evolve(
@@ -3117,7 +3176,10 @@ def _evolve(
                             concurrent.futures.wait(
                                 futures.values(), return_when=concurrent.futures.ALL_COMPLETED
                             )
-                            drain: list[_EvolveOutcome | None] = [None] * len(batch.tasks)
+                            # Outcomes that finished in this very wait are already out of
+                            # `futures`; they must travel with the drained ones or the fits
+                            # are lost and `n_evaluated` understated.
+                            drain: list[_EvolveOutcome | None] = list(outcomes)
                             for i, fut in futures.items():
                                 drain[i] = fut.result()
                             futures.clear()
@@ -3133,9 +3195,7 @@ def _evolve(
                     for i in finished:
                         task = batch.tasks[i]
                         if task is not None:
-                            futures[i] = executor.submit(
-                                _evolve_polish_then_search_worker, task
-                            )
+                            futures[i] = executor.submit(_evolve_polish_then_search_worker, task)
         except StopIteration as done_iter:
             result = done_iter.value
             scored, cache_size, generations_run = (
@@ -3186,9 +3246,7 @@ def _evolve(
                 refit_outcomes: list[RefitOutcome]
                 if executor is not None and len(tasks) > 1:
                     refit_outcomes = list(
-                        executor.map(
-                            _refit_worker, [(t.text, t.restarts, t.seed) for t in tasks]
-                        )
+                        executor.map(_refit_worker, [(t.text, t.restarts, t.seed) for t in tasks])
                     )
                 else:
                     refit_outcomes = [
@@ -3202,7 +3260,7 @@ def _evolve(
     # refit that lands in a different basin is the better estimate of that topology, and keeping
     # whichever number happened to be smaller would be picking the fit by its answer.
     refined = _unique_best(refined, criterion)
-    refined.sort(key=lambda c: c.score(criterion))
+    refined.sort(key=lambda c: _score_key(c, criterion))
 
     return DiscoveryResult(
         candidates=refined,
@@ -3216,9 +3274,7 @@ def _evolve(
         # Set only when the tier really was cut short. A finished refit that dropped a few
         # unfittable topologies is not a partial report, and saying so would cry wolf on the
         # one signal that means "these numbers are still moving".
-        refit_progress=(
-            None if attempted >= shortlist_total else (len(refined), shortlist_total)
-        ),
+        refit_progress=(None if attempted >= shortlist_total else (len(refined), shortlist_total)),
         criterion=criterion,
     )
 
@@ -3859,7 +3915,7 @@ def _ranked(
 ) -> list[Candidate]:
     """Fitted topologies as candidates, best first under ``criterion``."""
     out = [Candidate(r.circuit, r, 0) for r in results]
-    out.sort(key=lambda c: c.score(criterion))
+    out.sort(key=lambda c: _score_key(c, criterion))
     return out
 
 
@@ -3953,7 +4009,7 @@ def evolve_refit_plan(
         window = ordered[start : start + size]
         outcomes = yield RefitBatch(
             [RefitTask(c.circuit.to_string(), restarts, seed) for c in window],
-            sorted(done, key=lambda c: c.score(criterion)),
+            sorted(done, key=lambda c: _score_key(c, criterion)),
             len(ordered),
         )
         if len(outcomes) != len(window):
@@ -3964,7 +4020,7 @@ def evolve_refit_plan(
             result = _as_fit_result(outcome)
             if result is not None:
                 done.append(Candidate(candidate.circuit, result, candidate.generation))
-    return sorted(done, key=lambda c: c.score(criterion))
+    return sorted(done, key=lambda c: _score_key(c, criterion))
 
 
 @contextlib.contextmanager
@@ -4467,7 +4523,7 @@ def _unique_best(
     best: dict[str, Candidate] = {}
     for candidate in candidates:
         key = candidate.circuit.canonical_form()
-        if key not in best or candidate.score(criterion) < best[key].score(criterion):
+        if key not in best or _score_key(candidate, criterion) < _score_key(best[key], criterion):
             best[key] = candidate
     return list(best.values())
 
@@ -4686,10 +4742,10 @@ def _tournament(
     """
     picks = rng.integers(0, len(alive), size=min(size, len(alive)))
     if not parsimony or frequencies is None:
-        return min((alive[int(i)] for i in picks), key=lambda c: c.score(criterion))
+        return min((alive[int(i)] for i in picks), key=lambda c: _score_key(c, criterion))
     return min(
         (alive[int(i)] for i in picks),
-        key=lambda c: c.score(criterion) + parsimony * frequencies.get(c.complexity, 0.0),
+        key=lambda c: _score_key(c, criterion) + parsimony * frequencies.get(c.complexity, 0.0),
     )
 
 

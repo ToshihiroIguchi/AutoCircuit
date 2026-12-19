@@ -46,7 +46,9 @@ def _json_safe(value: Any) -> Any:
     return repr(value)
 
 
-@dataclass(frozen=True)
+# eq=False: the fields are arrays, so a generated __eq__/__hash__ raises; identity is the sane
+# default (compare spectra with numpy on the arrays).
+@dataclass(frozen=True, eq=False)
 class Spectrum:
     """An impedance spectrum: complex impedance sampled at a set of frequencies.
 

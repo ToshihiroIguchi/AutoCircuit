@@ -237,7 +237,7 @@ def test_an_unconstrained_band_serialises_as_valid_json() -> None:
 def test_an_unconstrained_band_is_not_printed_as_a_measurement(
     triggered: Trigger, runs_z: float
 ) -> None:
-    """"[-inf, +inf] admits it" would read as evidence for exactly the opposite of the truth."""
+    """ "[-inf, +inf] admits it" would read as evidence for exactly the opposite of the truth."""
     choice = PoolChoice(
         base=DEFAULT_POOL,
         added=("Ws",) if triggered == "yes" else (),
@@ -275,8 +275,7 @@ def test_c6_shape_catches_what_the_residual_loses() -> None:
         for noise in (0.005, 0.02):
             spectrum = _spectrum(dsl, values, noise=noise, seed=seed)
             assert is_diffusion_shaped(spectrum), (
-                f"seed={seed} noise={noise}: "
-                f"{diffusion_branch_decades(spectrum):.2f} decades"
+                f"seed={seed} noise={noise}: {diffusion_branch_decades(spectrum):.2f} decades"
             )
             # And it widens on the shape alone, with the residual saying nothing is wrong.
             assert choose_pool(spectrum, residual_runs_z=0.0).added
@@ -324,3 +323,23 @@ def test_c6_both_readings_are_named_whichever_fired() -> None:
     sentence = choose_pool(_spectrum(dsl, values), residual_runs_z=0.0).sentence()
     assert "runs z" in sentence
     assert "45-degree branch" in sentence
+
+
+def test_unasked_sentence_does_not_claim_a_search_that_did_not_run_or_deny_one_that_did() -> None:
+    """With no fit to read, the sentence must not say the exhaustive search was not done.
+
+    The coverage line of the same run says every candidate was ruled out before fitting, so
+    "this run did not do an exhaustive search" would contradict it.
+    """
+    from autocircuit.core.discover import discover
+    from autocircuit.core.spectrum import Spectrum
+
+    f = np.logspace(2, 6, 40)
+    spectrum = Spectrum(f=f, z=(10.0 + 2j * np.pi * f * 1e-3).astype(np.complex128))
+    result = discover(spectrum, pool=None, mode="auto", max_elements=1)
+    assert result.pool_choice is not None
+    assert result.pool_choice.triggered == "unasked"
+    sentence = result.pool_choice.sentence()
+    assert "exhaustive search, which this run did not do" not in sentence
+    assert "did not produce" in sentence
+    assert "no topology was evaluated at all" in result.completeness()

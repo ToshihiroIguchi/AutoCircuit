@@ -215,9 +215,7 @@ class DiscoveryJob:
         self.refit_chunk = max(1, refit_chunk)
         self.evolve_chunk = max(1, evolve_chunk)
 
-        self._screen: ScreenGenerator = screen_plan(
-            self.enumeration.texts, chunk=self.screen_chunk
-        )
+        self._screen: ScreenGenerator = screen_plan(self.enumeration.texts, chunk=self.screen_chunk)
         self._screen_open = True
         # "Open" is about whether the generator can still be driven, which cancelling also
         # ends; "done" is about whether it ran out of work, which is what the report's claims
@@ -403,6 +401,8 @@ class DiscoveryJob:
         """Hand back one cost per task in the batch just issued."""
         if self._issued is None:
             raise ValueError("no screening batch is outstanding")
+        if self._costs is not None:
+            raise ValueError("this screening batch has already been submitted")
         if len(costs) != len(self._issued):
             raise ValueError(f"{len(costs)} costs for {len(self._issued)} screening tasks")
         self._costs = [float(cost) for cost in costs]
@@ -508,6 +508,8 @@ class DiscoveryJob:
 
     def submit_refit(self, outcomes: list[RefitOutcome]) -> None:
         """Hand back one wire-format fit, or None, per task in the batch just issued."""
+        if self._outcomes is not None:
+            raise ValueError("this refit batch has already been submitted")
         if len(outcomes) != self._issued_refits:
             raise ValueError(f"{len(outcomes)} outcomes for {self._issued_refits} refit tasks")
         self._outcomes = list(outcomes)
@@ -908,12 +910,11 @@ class DiscoveryJob:
             mode="auto",
             complete_up_to=self.coverage_level,
             grown_to=self.grown_to,
+            growth_width_used=self.growth_width if self.grown_to is not None else None,
             base_complete_up_to=self.base_complete_up_to,
             pool_choice=self.pool_choice,
             skeleton=None if self.frame is None else self.frame.to_string(),
-            refit_progress=(
-                None if self.finished else (len(candidates), self._shortlisted)
-            ),
+            refit_progress=(None if self.finished else (len(candidates), self._shortlisted)),
             criterion=self.criterion,
         )
 
@@ -973,9 +974,7 @@ class ExcludedJob:
     def _advance(self) -> None:
         """Pull the next batch out of the plan, or close it when there is none."""
         try:
-            self._batch = (
-                next(self._plan) if self._costs is None else self._plan.send(self._costs)
-            )
+            self._batch = next(self._plan) if self._costs is None else self._plan.send(self._costs)
         except StopIteration as done:
             self._batch = None
             self._open = False
@@ -1105,9 +1104,7 @@ def current(job_id: str) -> DiscoveryJob:
     return _CURRENT
 
 
-def candidate_row(
-    candidate: Candidate, criterion: Criterion = DEFAULT_CRITERION
-) -> dict[str, Any]:
+def candidate_row(candidate: Candidate, criterion: Criterion = DEFAULT_CRITERION) -> dict[str, Any]:
     """One line of a results table: what it is, how well it fits, and what it cannot pin down.
 
     ``n_unresolved`` travels beside the scores rather than behind a details view because a
@@ -1136,9 +1133,7 @@ def candidate_row(
         "relative_error": encode_float(candidate.relative_error),
         "n_unresolved": candidate.n_unresolved,
         "unresolved": [
-            name
-            for name, bad in zip(circuit.param_names, candidate.unresolved, strict=True)
-            if bad
+            name for name, bad in zip(circuit.param_names, candidate.unresolved, strict=True) if bad
         ],
     }
 
@@ -1251,9 +1246,7 @@ def report_payload(job: DiscoveryJob) -> dict[str, Any]:
         "weighting": job.weighting,
         "seed": job.seed,
         "refit_restarts": job.final_restarts,
-        "refit_progress": (
-            None if result.refit_progress is None else list(result.refit_progress)
-        ),
+        "refit_progress": (None if result.refit_progress is None else list(result.refit_progress)),
         "stopped": job.stopped,
         "completeness": result.completeness(),
         "summary": result.summary(),

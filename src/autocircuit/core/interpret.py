@@ -69,7 +69,7 @@ LIMIT_DECADES = 6
 LIMIT_RTOL = 1e-3
 
 #: Poles and zeros closer together than this (relative) are treated as a cancelling pair.
-CANCEL_RTOL = 1e-6
+CANCEL_RTOL = 1e-5
 
 #: A limit below this fraction of the *smallest* measured ``|Z|`` is reported as exactly zero.
 #: The reference is the smallest and not the largest for a reason: a capacitor's ESR can be
@@ -335,6 +335,40 @@ def _roots(poly: Float) -> NDArray[np.complex128]:
     return np.asarray(np.roots(trimmed[::-1]), dtype=np.complex128)
 
 
+#: Roots closer than this (relative) are one repeated root. `np.roots` splits a double root by
+#: about 1e-8 and a triple root by about 6e-6, so an exact repeat (two equal-tau blocks) would
+#: otherwise read as a near-pair, or as a conjugate pair with a spurious Q of order 1e8.
+CLUSTER_RTOL = 1e-4
+
+
+def _cluster_roots(roots: NDArray[np.complex128]) -> NDArray[np.complex128]:
+    """Replace each cluster of numerically coincident roots by its mean (a repeated root)."""
+    n = roots.size
+    if n < 2:
+        return roots
+    out = roots.copy()
+    done = np.zeros(n, dtype=bool)
+    for i in range(n):
+        if done[i]:
+            continue
+        members = [i]
+        for j in range(i + 1, n):
+            if done[j]:
+                continue
+            scale = max(abs(roots[i]), abs(roots[j]))
+            if abs(roots[i] - roots[j]) <= CLUSTER_RTOL * scale:
+                members.append(j)
+        center = complex(np.mean(roots[members]))
+        if len(members) > 1:
+            # Real exactly when the cluster is conjugate-symmetric about the real axis.
+            if abs(center.imag) <= CLUSTER_RTOL * abs(center):
+                center = complex(center.real, 0.0)
+            out[members] = center
+        for j in members:
+            done[j] = True
+    return out
+
+
 def _cancel(
     zeros: NDArray[np.complex128], poles: NDArray[np.complex128]
 ) -> tuple[NDArray[np.complex128], NDArray[np.complex128]]:
@@ -363,7 +397,7 @@ def _modes_from_roots(
         s = complex(scaled) * w_ref
         if abs(s) == 0.0:
             continue
-        if abs(s.imag) <= 1e-9 * abs(s):
+        if abs(s.imag) <= 1e-5 * abs(s):
             if s.real >= 0.0:
                 unstable = True
                 continue
@@ -395,7 +429,7 @@ def modes_of(
         for leaf, sl in zip(circuit.leaves, circuit.slices().values(), strict=True)
     }
     num, den = _rational(circuit.root, params, w_ref, z_ref)
-    zeros, poles = _cancel(_roots(num), _roots(den))
+    zeros, poles = _cancel(_cluster_roots(_roots(num)), _cluster_roots(_roots(den)))
     pole_modes, unstable_p = _modes_from_roots(poles, "pole", w_ref)
     zero_modes, unstable_z = _modes_from_roots(zeros, "zero", w_ref)
     return tuple(pole_modes + zero_modes), True, unstable_p or unstable_z
@@ -453,12 +487,16 @@ def _limit(
     z = circuit.impedance(omegas, values)
     if not np.all(np.isfinite(z)):
         return None
-    tail = z[-2:]
-    if abs(tail[-1] - tail[-2]) > LIMIT_RTOL * scale:
-        return None
-    if abs(tail[-1].imag) > LIMIT_RTOL * scale:
-        return None
+    # Convergence is judged against the limit itself and the smallest measured |Z|, never
+    # against the largest |Z|: a 0.01 ohm ESR under a 5000 ohm spectrum would otherwise pass a
+    # tail still moving by 100x the value being reported. The last three decades must agree.
+    tail = z[-3:]
     limit = float(tail[-1].real)
+    ref = max(abs(limit), floor)
+    if np.max(np.abs(np.diff(tail.real))) > LIMIT_RTOL * ref:
+        return None
+    if np.max(np.abs(tail.imag)) > LIMIT_RTOL * ref:
+        return None
     return 0.0 if abs(limit) < NEGLIGIBLE_FRACTION * floor else limit
 
 
@@ -540,7 +578,13 @@ def _blocks(node: Node) -> list[tuple[ElementNode, ElementNode]]:
 
 
 def _block_tau(r: float, capacitive_values: Float, code: str) -> tuple[float, float, float | None]:
-    """Return ``(tau, effective capacitance, n)`` for one block."""
+    """Return ``(tau, effective capacitance, n)`` for one block.
+
+    Non-positive values give NaN rather than a complex number: ``float ** fraction`` of a
+    negative base is complex in Python, and a complex NaN-check raises.
+    """
+    if r <= 0.0 or capacitive_values[0] <= 0.0:
+        return math.nan, math.nan, None
     if code == "C":
         c = float(capacitive_values[0])
         return r * c, c, None
@@ -713,13 +757,19 @@ def interpret_values(
     slices = circuit.slices()
     blocks = _blocks(circuit.root)
     resistances = [float(values[slices[r.label]][0]) for r, _ in blocks]
-    total_r = sum(resistances)
-    relaxations: list[Relaxation] = []
+    pending: list[tuple[ElementNode, ElementNode, float, float, float, float | None, slice]] = []
+    skipped: list[str] = []
     for (resistor, capacitive), r_value in zip(blocks, resistances, strict=True):
         cap_slice = slices[capacitive.label]
         tau, c_eff, n = _block_tau(r_value, values[cap_slice], capacitive.code)
         if not math.isfinite(tau) or tau <= 0.0:
+            skipped.append(f"{resistor.label}|{capacitive.label}")
             continue
+        pending.append((resistor, capacitive, r_value, tau, c_eff, n, cap_slice))
+    # Shares are fractions of the blocks actually reported, so they sum to one.
+    total_r = sum(item[2] for item in pending)
+    relaxations: list[Relaxation] = []
+    for resistor, capacitive, r_value, tau, c_eff, n, cap_slice in pending:
 
         def block_tau(
             v: Float,
@@ -741,6 +791,24 @@ def interpret_values(
                 cpe_n=n,
                 tau_stderr=_propagate(block_tau, values, cov_ln),
             )
+        )
+    nonpositive = [
+        name
+        for name, sl in ((leaf.label, slices[leaf.label]) for leaf in circuit.leaves)
+        if np.any(values[sl] <= 0.0) or not np.all(np.isfinite(values[sl]))
+    ]
+    if nonpositive:
+        notes.append(
+            "Zero, negative or non-finite fitted value in "
+            + ", ".join(nonpositive)
+            + ": the model is not passive, so some readings are missing and the rest should be"
+            " treated as a curve fit rather than as a circuit."
+        )
+    if skipped:
+        notes.append(
+            "Relaxation block(s) "
+            + ", ".join(skipped)
+            + " were skipped because their R or C is not positive."
         )
     if any(r.cpe_n is not None for r in relaxations):
         notes.append("Effective capacitance of an R-CPE block: " + CPE_CAPACITANCE_NOTE + ".")
@@ -839,7 +907,7 @@ class ClassSpread:
     unit: str
     invariant: bool
     values: tuple[float, ...]
-    spread: float
+    spread: float | None
     reported_by: int
     """How many members produce this quantity at all. Below the class size is itself a finding:
     a quantity one member has and another does not cannot be a property of the measurement."""
@@ -878,14 +946,14 @@ class ClassInterpretation:
     @property
     def worst_invariant(self) -> ClassSpread | None:
         """The invariant quantity the class agreed on least well. None if there are none."""
-        invariant = [s for s in self.spreads if s.invariant and math.isfinite(s.spread)]
-        return max(invariant, key=lambda s: s.spread) if invariant else None
+        invariant = [s for s in self.spreads if s.invariant and s.spread is not None]
+        return max(invariant, key=lambda s: s.spread or 0.0) if invariant else None
 
     @property
     def disagreeing(self) -> tuple[ClassSpread, ...]:
         """Form-dependent quantities the class does not agree on, worst first."""
-        out = [s for s in self.spreads if not s.invariant and s.spread > 0.0]
-        return tuple(sorted(out, key=lambda s: -s.spread))
+        out = [s for s in self.spreads if not s.invariant and (s.spread is None or s.spread > 0.0)]
+        return tuple(sorted(out, key=lambda s: -(math.inf if s.spread is None else s.spread)))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -946,12 +1014,37 @@ class ClassInterpretation:
             )
         if self.disagreeing:
             worst_form = self.disagreeing[0]
+            size = (
+                "an undefined amount"
+                if worst_form.spread is None
+                else format(worst_form.spread, ".0%")
+            )
             lines.append(
                 f"  the form-dependent quantities differ between them by up to "
-                f"{worst_form.spread:.0%} ({worst_form.name}) -- choosing between those "
+                f"{size} ({worst_form.name}) -- choosing between those "
                 "topologies is physical knowledge you have, not something this fit measured"
             )
         return "\n".join(lines)
+
+
+def _spread_of(values: Sequence[float]) -> float | None:
+    """``max|v - median| / |median|``; None when the median is zero and members disagree.
+
+    A relative spread about a zero median is undefined, not infinite, and an ``Infinity`` does
+    not survive strict JSON.
+    """
+    finite = [v for v in values if math.isfinite(v)]
+    if len(values) < 2:
+        return 0.0
+    if not finite or len(finite) < len(values):
+        return None
+    median = float(np.median(finite))
+    deviation = max(abs(v - median) for v in finite)
+    if deviation == 0.0:
+        return 0.0
+    if median == 0.0:
+        return None
+    return deviation / abs(median)
 
 
 def interpret_class(
@@ -984,21 +1077,9 @@ def interpret_class(
     spreads: list[ClassSpread] = []
     for name, quantities in by_name.items():
         values = tuple(q.value for q in quantities)
-        finite = [v for v in values if math.isfinite(v)]
-        median = float(np.median(finite)) if finite else math.nan
-        deviation = max(abs(v - median) for v in finite) if finite else math.nan
-        if finite and len(finite) == len(values) and deviation == 0.0:
-            # Exact agreement, whatever the median is. Without this branch a quantity every
-            # member reports as the same zero -- r_inf of a network that is a short at the top
-            # of the band -- comes out as an *infinite* spread, because the relative measure
-            # divides by that zero. Perfect agreement reported as total disagreement is the
-            # wrong way round, and it also made the whole payload undeliverable to the browser,
-            # whose wire is strict JSON (docs/OBJECTIVE_PLAN.md section 4.5).
-            spread = 0.0
-        elif not finite or median == 0.0 or len(finite) < len(values):
-            spread = math.inf if len(values) > 1 else 0.0
-        else:
-            spread = deviation / abs(median)
+        # Exact agreement reads as 0 whatever the median is (a shared zero must not become an
+        # infinite relative spread; see docs/OBJECTIVE_PLAN.md section 4.5).
+        spread = _spread_of(values)
         spreads.append(
             ClassSpread(
                 name=name,

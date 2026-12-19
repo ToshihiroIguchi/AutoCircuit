@@ -85,9 +85,7 @@ class BoundsContext:
 
     def capacitance(self) -> tuple[float, float]:
         # |Z| = 1 / (omega * C)
-        return self.widen(
-            1.0 / (self.omega_max * self.z_max), 1.0 / (self.omega_min * self.z_min)
-        )
+        return self.widen(1.0 / (self.omega_max * self.z_max), 1.0 / (self.omega_min * self.z_min))
 
     def inductance(self) -> tuple[float, float]:
         # |Z| = omega * L

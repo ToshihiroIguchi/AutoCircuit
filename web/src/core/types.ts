@@ -254,7 +254,8 @@ export interface InterpretationWire {
     unit: string;
     invariant: boolean;
     values: WireFloat[];
-    spread: WireFloat;
+    /** Null when the class median is 0 and the members disagree: a relative spread is undefined. */
+    spread: WireFloat | null;
     reported_by: number;
   }>;
 }

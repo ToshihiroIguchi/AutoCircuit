@@ -231,9 +231,7 @@ def test_contains_skeleton_false_when_topology_differs() -> None:
     assert contains_skeleton(candidate, skeleton) is False
 
 
-@pytest.mark.parametrize(
-    "text", ["R1", "R1-C1", "p(R1,C1)", "R1-p(R2,C1)", "p(R1,C1)-p(R2,C2)"]
-)
+@pytest.mark.parametrize("text", ["R1", "R1-C1", "p(R1,C1)", "R1-p(R2,C1)", "p(R1,C1)-p(R2,C2)"])
 def test_a_topology_contains_itself(text: str) -> None:
     node = Circuit.parse(text).root
     assert contains_skeleton(node, node) is True

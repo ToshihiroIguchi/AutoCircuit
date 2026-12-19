@@ -23,10 +23,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from autocircuit.core.spectrum import Spectrum
+from autocircuit.io._common import drop_invalid_rows
 from autocircuit.io.errors import ColumnMappingError
 from autocircuit.io.generic_csv import _try_float
 
 _TABLE_TAG = "ZCURVE"
+
+USED_HINTS: frozenset[str] = frozenset()
 
 
 def _read_lines(p: Path) -> list[str]:
@@ -107,12 +110,11 @@ def _parse_table(lines: list[str], start: int, p: Path) -> tuple[Spectrum, int]:
     f_arr: NDArray[np.float64] = np.asarray(freqs, dtype=np.float64)
     re_arr: NDArray[np.float64] = np.asarray(reals, dtype=np.float64)
     im_arr: NDArray[np.float64] = np.asarray(imags, dtype=np.float64)
-    spectrum = Spectrum.from_parts(
-        f_arr,
-        re_arr,
-        im_arr,
-        {"imag_sign_convention": "as-is (Gamry's Zimag column already gives signed Im(Z))"},
-    )
+    table_meta: dict[str, Any] = {
+        "imag_sign_convention": "as-is (Gamry's Zimag column already gives signed Im(Z))"
+    }
+    f_arr, (re_arr, im_arr) = drop_invalid_rows(f_arr, [re_arr, im_arr], table_meta, p)
+    spectrum = Spectrum.from_parts(f_arr, re_arr, im_arr, table_meta)
     return spectrum, i
 
 

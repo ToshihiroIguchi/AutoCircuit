@@ -480,9 +480,7 @@ def test_refit_plan_gives_the_same_candidates_whether_outcomes_are_objects_or_wi
     as_objects, _ = _drive_refit_plan(
         scored, spectrum, n_refine=3, restarts=1, seed=0, as_wire=False
     )
-    as_wire, _ = _drive_refit_plan(
-        scored, spectrum, n_refine=3, restarts=1, seed=0, as_wire=True
-    )
+    as_wire, _ = _drive_refit_plan(scored, spectrum, n_refine=3, restarts=1, seed=0, as_wire=True)
 
     assert [c.circuit.to_string() for c in as_objects] == [c.circuit.to_string() for c in as_wire]
     for a, b in zip(as_objects, as_wire, strict=True):
@@ -512,9 +510,7 @@ def test_refit_plan_streams_the_candidates_it_has_already_finished() -> None:
     """
     spectrum = _refit_spectrum()
     scored = [(1.0, "R1-C1"), (2.0, "R1-p(R2,C1)"), (3.0, "R1-C1-L1")]
-    plan = refit_plan(
-        scored, n_refine=3, n_data=2 * spectrum.n, restarts=1, seed=0, chunk=1
-    )
+    plan = refit_plan(scored, n_refine=3, n_data=2 * spectrum.n, restarts=1, seed=0, chunk=1)
 
     snapshots: list[list[str]] = []
     issued: list[str] = []

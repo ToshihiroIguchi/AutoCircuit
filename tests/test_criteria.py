@@ -354,3 +354,9 @@ def test_statistics_wire_payload_is_json_javascript_can_parse() -> None:
     assert "NaN" not in text
     back = Statistics.from_wire(json.loads(text))
     assert math.isinf(back.waic) and back.waic < 0.0
+
+
+def test_hqc_is_nan_below_n_equals_e() -> None:
+    """log(log n) is negative for n < e; HQC must not reward parameters there."""
+    assert math.isnan(information_criteria(0.5, 2, 1)["hqc"])
+    assert math.isfinite(information_criteria(0.5, 3, 1)["hqc"])

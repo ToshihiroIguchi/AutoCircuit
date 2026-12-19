@@ -109,9 +109,9 @@ class Circuit:
     def __init__(self, root: Node) -> None:
         explicit = {leaf.label for leaf in _walk(root) if leaf.label}
         duplicates = [
-            label for label, count in Counter(
-                leaf.label for leaf in _walk(root) if leaf.label
-            ).items() if count > 1
+            label
+            for label, count in Counter(leaf.label for leaf in _walk(root) if leaf.label).items()
+            if count > 1
         ]
         if duplicates:
             raise CircuitError(f"duplicate element labels: {', '.join(sorted(duplicates))}")
@@ -192,15 +192,11 @@ class Circuit:
         vals = np.asarray(values, dtype=np.float64)
         if vals.ndim == 2:
             if vals.shape[0] != self.n_params:
-                raise CircuitError(
-                    f"expected {self.n_params} parameter rows, got {vals.shape[0]}"
-                )
+                raise CircuitError(f"expected {self.n_params} parameter rows, got {vals.shape[0]}")
             omega = omega[np.newaxis, :]
             vals = vals[:, :, np.newaxis]
         elif vals.shape != (self.n_params,):
-            raise CircuitError(
-                f"expected {self.n_params} parameter values, got {vals.size}"
-            )
+            raise CircuitError(f"expected {self.n_params} parameter values, got {vals.size}")
         cursor = [0]
         with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
             return _evaluate(self.root, omega, vals, cursor)
@@ -215,9 +211,9 @@ class Circuit:
                 hi.append(b)
         return np.array(lo, dtype=np.float64), np.array(hi, dtype=np.float64)
 
-    def bounds_for(self, spectrum: Spectrum, margin_decades: float = 3.0) -> tuple[
-        NDArray[np.float64], NDArray[np.float64]
-    ]:
+    def bounds_for(
+        self, spectrum: Spectrum, margin_decades: float = 3.0
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """Convenience wrapper deriving bounds straight from a spectrum."""
         ctx = BoundsContext.from_data(spectrum.omega, spectrum.z, margin_decades)
         return self.bounds(ctx)
@@ -477,7 +473,12 @@ def canonical_form(node: Node) -> str:
 
 
 def _canonicalize_values(node: Node, values: Float, start: int) -> int:
-    """Sort the value blocks of identical sibling branches; returns the params consumed."""
+    """Sort the value blocks of identical sibling branches; returns the params consumed.
+
+    Siblings are grouped by an order-preserving structural key (the unlabelled format string), so
+    only branches whose leaf-code layout is identical exchange blocks; `p(R,C)` and `p(C,R)` have
+    the same canonical form but different parameter layouts and must not be permuted.
+    """
     if isinstance(node, ElementNode):
         return elements.get(node.code).n_params
 
@@ -485,7 +486,7 @@ def _canonicalize_values(node: Node, values: Float, start: int) -> int:
     pos = start
     for child in node.children:
         length = _canonicalize_values(child, values, pos)
-        spans.append((_canonical(child), pos, length))
+        spans.append((_format(child, False), pos, length))
         pos += length
 
     groups: dict[str, list[tuple[int, int]]] = {}

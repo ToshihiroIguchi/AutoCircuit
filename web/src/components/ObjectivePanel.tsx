@@ -197,9 +197,11 @@ function InterpretBody({ reading }: { reading: InterpretationWire }) {
                     : !q.invariant
                       ? "this circuit form only"
                       : members.length > 1 && spread !== undefined
-                        ? `the measurement (all ${members.length} agree to ${(
-                            decodeFloat(spread.spread) * 100
-                          ).toPrecision(2)}%)`
+                        ? spread.spread === null
+                          ? `the measurement (spread undefined: the class median is 0)`
+                          : `the measurement (all ${members.length} agree to ${(
+                              decodeFloat(spread.spread) * 100
+                            ).toPrecision(2)}%)`
                         : "the measurement (unchecked: only one form found)"}
                 </td>
               </tr>

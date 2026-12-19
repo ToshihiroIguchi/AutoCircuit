@@ -41,16 +41,9 @@ class MeasuredDataset:
     reader_hints: dict[str, Any] = field(default_factory=dict)
     """Extra keyword hints forwarded to ``autocircuit.io.read``.
 
-    Used only where this project's own alias-based column detection cannot resolve a header on
-    its own -- today that is a single case, a ``-Z''`` column whose sign this project's existing
-    convention -- deliberately unchanged here, see ``io/generic_csv.py``'s own
-    ``_IMAG_NEGATE_RAW`` comment -- does not resolve the same way a physical read of the data
-    does, so ``negate_imag=True`` is passed explicitly. This used to also cover a header
-    spelling generic_csv's alias tables had not seen before (``Real_Ohm``/``Imag_Ohm``, forced
-    through the positional ``has_header=False`` branch); ``_classify_header`` now recognizes a
-    unit-suffixed header as a fallback, so that workaround is gone -- see
-    ``tests/test_io/test_sniff_and_errors.py::test_zenodo_header_reads_without_positional_hints``
-    for the equality check that licensed dropping it.
+    Currently unused by any dataset. A ``-Z''`` column is read correctly without a hint, because
+    ``io/generic_csv.py`` negates ``-Z''`` itself (``Z''`` is Im(Z), ``-Z''`` is its negation); the
+    Kendall reference-electrode file reads to identical Z with and without ``negate_imag=True``.
     """
 
     @property
@@ -149,6 +142,5 @@ DATASETS: list[MeasuredDataset] = [
         license="CC-BY-4.0",
         artefact="a seven-decade sweep (0.1 Hz to 1 MHz) at kilohm-to-megohm scale, the widest "
         "band and highest impedance in this arena",
-        reader_hints={"negate_imag": True},
     ),
 ]

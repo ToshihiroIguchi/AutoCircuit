@@ -106,9 +106,7 @@ _WEIGHT_TOLERANCE_REL = 0.05
 
 @pytest.mark.parametrize("noise", [0.0, 0.01])
 @pytest.mark.parametrize("case", _GATE_G4_CASES, ids=lambda c: c.circuit)
-def test_gate_g4_peak_count_is_exact_across_all_ten_seeds(
-    case: _PeakCase, noise: float
-) -> None:
+def test_gate_g4_peak_count_is_exact_across_all_ten_seeds(case: _PeakCase, noise: float) -> None:
     f = log_frequencies(case.f_min, case.f_max, 10)
     for seed in range(10):
         data = simulate(case.circuit, f, case.params, noise=noise, seed=seed)
@@ -242,18 +240,14 @@ def test_clean_debye_spectrum_is_well_described() -> None:
 
 
 def test_series_terms_switches_on_inductance_for_inductive_high_frequency_data() -> None:
-    data = simulate(
-        "R1-L1", log_frequencies(1e0, 1e9, 10), {"R1.R": 10.0, "L1.L": 1e-6}, seed=0
-    )
+    data = simulate("R1-L1", log_frequencies(1e0, 1e9, 10), {"R1.R": 10.0, "L1.L": 1e-6}, seed=0)
     add_l, add_c = _series_terms(data, None, None)
     assert add_l is True
     assert add_c is False
 
 
 def test_series_terms_switches_on_capacitance_for_blocking_low_frequency_data() -> None:
-    data = simulate(
-        "R1-C1", log_frequencies(1e-1, 1e5, 10), {"R1.R": 10.0, "C1.C": 1e-6}, seed=0
-    )
+    data = simulate("R1-C1", log_frequencies(1e-1, 1e5, 10), {"R1.R": 10.0, "C1.C": 1e-6}, seed=0)
     add_l, add_c = _series_terms(data, None, None)
     assert add_l is False
     assert add_c is True
@@ -408,9 +402,7 @@ def test_penalty_matrix_reproduces_the_second_difference_of_physical_gamma() -> 
 
 
 def test_magnitude_at_interpolates_exactly_at_measured_points() -> None:
-    data = simulate(
-        "R1-C1", log_frequencies(1e2, 1e6, 10), {"R1.R": 100.0, "C1.C": 1e-7}, seed=0
-    )
+    data = simulate("R1-C1", log_frequencies(1e2, 1e6, 10), {"R1.R": 100.0, "C1.C": 1e-7}, seed=0)
     omega = data.omega
     magnitude = np.abs(data.z)
     i = 5
@@ -419,9 +411,7 @@ def test_magnitude_at_interpolates_exactly_at_measured_points() -> None:
 
 
 def test_magnitude_at_clamps_outside_the_measured_range() -> None:
-    data = simulate(
-        "R1-C1", log_frequencies(1e2, 1e6, 10), {"R1.R": 100.0, "C1.C": 1e-7}, seed=0
-    )
+    data = simulate("R1-C1", log_frequencies(1e2, 1e6, 10), {"R1.R": 100.0, "C1.C": 1e-7}, seed=0)
     omega = data.omega
     magnitude = np.abs(data.z)
     # A huge tau corresponds to an omega far below the measured range -> clamped at the bottom.
@@ -477,9 +467,14 @@ def _simulate_csv(
     for key, value in params.items():
         argv += ["-p", f"{key}={value}"]
     argv += [
-        "-o", str(out),
-        "--fmin", str(f_min), "--fmax", str(f_max),
-        "--points-per-decade", str(points_per_decade),
+        "-o",
+        str(out),
+        "--fmin",
+        str(f_min),
+        "--fmax",
+        str(f_max),
+        "--points-per-decade",
+        str(points_per_decade),
     ]
     if noise:
         argv += ["--noise", str(noise)]
@@ -492,7 +487,12 @@ def test_cli_drt_runs_and_prints_a_summary(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     data = _simulate_csv(
-        tmp_path, _DEBYE_CIRCUIT, _DEBYE_PARAMS, "debye.csv", f_min=1e-1, f_max=1e6,
+        tmp_path,
+        _DEBYE_CIRCUIT,
+        _DEBYE_PARAMS,
+        "debye.csv",
+        f_min=1e-1,
+        f_max=1e6,
         points_per_decade=10,
     )
     rc = main(["drt", str(data)])
@@ -506,7 +506,12 @@ def test_cli_drt_writes_json_and_distribution_files_with_expected_shape(
     tmp_path: Path,
 ) -> None:
     data = _simulate_csv(
-        tmp_path, _DEBYE_CIRCUIT, _DEBYE_PARAMS, "debye.csv", f_min=1e-1, f_max=1e6,
+        tmp_path,
+        _DEBYE_CIRCUIT,
+        _DEBYE_PARAMS,
+        "debye.csv",
+        f_min=1e-1,
+        f_max=1e6,
         points_per_decade=10,
     )
     json_path = tmp_path / "drt.json"
@@ -518,9 +523,19 @@ def test_cli_drt_writes_json_and_distribution_files_with_expected_shape(
 
     payload = json.loads(json_path.read_text(encoding="utf-8"))
     for key in (
-        "n_relaxations", "well_described", "r_inf_ohm", "r_polarisation_ohm",
-        "inductance_h", "capacitance_f", "lambda", "lambda_rule",
-        "max_residual", "rms_residual", "peaks", "tau_s", "gamma_ohm",
+        "n_relaxations",
+        "well_described",
+        "r_inf_ohm",
+        "r_polarisation_ohm",
+        "inductance_h",
+        "capacitance_f",
+        "lambda",
+        "lambda_rule",
+        "max_residual",
+        "rms_residual",
+        "peaks",
+        "tau_s",
+        "gamma_ohm",
     ):
         assert key in payload
     assert payload["n_relaxations"] == 1
@@ -532,8 +547,14 @@ def test_cli_drt_writes_json_and_distribution_files_with_expected_shape(
 
 def test_cli_drt_exit_code_1_when_data_is_not_well_described(tmp_path: Path) -> None:
     data = _simulate_csv(
-        tmp_path, _CAPACITOR_CIRCUIT, _CAPACITOR_PARAMS, "cap.csv", f_min=1e2, f_max=1e9,
-        points_per_decade=10, noise=0.01,
+        tmp_path,
+        _CAPACITOR_CIRCUIT,
+        _CAPACITOR_PARAMS,
+        "cap.csv",
+        f_min=1e2,
+        f_max=1e9,
+        points_per_decade=10,
+        noise=0.01,
     )
     rc = main(["drt", str(data)])
     assert rc == 1
@@ -541,7 +562,12 @@ def test_cli_drt_exit_code_1_when_data_is_not_well_described(tmp_path: Path) -> 
 
 def test_cli_drt_exit_code_0_when_data_is_well_described(tmp_path: Path) -> None:
     data = _simulate_csv(
-        tmp_path, _DEBYE_CIRCUIT, _DEBYE_PARAMS, "debye.csv", f_min=1e-1, f_max=1e6,
+        tmp_path,
+        _DEBYE_CIRCUIT,
+        _DEBYE_PARAMS,
+        "debye.csv",
+        f_min=1e-1,
+        f_max=1e6,
         points_per_decade=10,
     )
     rc = main(["drt", str(data)])
@@ -569,3 +595,10 @@ def test_cli_discover_no_drt_suppresses_the_structure_probe(
     assert rc == 0
     out = capsys.readouterr().out
     assert "Structure probe" not in out
+
+
+def test_a_one_point_spectrum_is_refused_with_a_clear_message() -> None:
+    f = np.array([1e3])
+    z = np.array([10.0 + 5.0j])
+    with pytest.raises(ValueError, match="too few"):
+        drt(Spectrum(f, z))

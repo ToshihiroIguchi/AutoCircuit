@@ -48,3 +48,20 @@ def test_sniff_picks_zview_for_dot_z_extension() -> None:
     spec = read(DATA / "sample_header.z")
     assert spec.metadata["format"] == "zview"
     assert_allclose(spec.f, FREQS)
+
+
+def test_negative_zpp_header_is_negated(tmp_path: Path) -> None:  # C11
+    path = tmp_path / "neg.z"
+    path.write_text("Freq(Hz)\tZ'(a)\t-Z''(b)\n1000\t1\t5\n2000\t1\t3\n", encoding="utf-8")
+    spec = zview.read(path)
+    assert_allclose(spec.z.imag, [-5.0, -3.0])
+    assert "negated" in spec.metadata["imag_sign_convention"]
+
+
+def test_dc_row_dropped_with_warning(tmp_path: Path) -> None:  # C7
+    path = tmp_path / "dc.z"
+    text = "Freq(Hz)\tZ'(a)\tZ''(b)\n0\t1\t0\n1000\t1\t-5\n2000\t1\t-3\n"
+    path.write_text(text, encoding="utf-8")
+    spec = zview.read(path)
+    assert_allclose(spec.f, [1000.0, 2000.0])
+    assert any("Dropped 1" in w for w in spec.metadata["warnings"])

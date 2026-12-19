@@ -80,3 +80,26 @@ def test_sniff_picks_keysight_from_title_preamble() -> None:
     spec = read(DATA / "kv_r_x.csv")
     assert spec.metadata["format"] == "keysight"
     assert_allclose(spec.f, FREQS)
+
+
+def test_bracketed_units_in_column_names(tmp_path: Path) -> None:  # C8
+    path = tmp_path / "br.csv"
+    path.write_text(
+        '"Title","Bracketed"\n"Frequency[kHz]","Z[kohm]","theta[rad]"\n1,2,-0.5\n10,1,-0.25\n',
+        encoding="utf-8",
+    )
+    spec = keysight.read(path)
+    assert_allclose(spec.f, [1e3, 1e4])
+    assert_allclose(np.abs(spec.z), [2e3, 1e3])
+    assert_allclose(np.angle(spec.z), [-0.5, -0.25])
+
+
+def test_bracketed_r_x_in_ohm(tmp_path: Path) -> None:  # C8
+    path = tmp_path / "br2.csv"
+    path.write_text(
+        '"Frequency[Hz]","R[mohm]","X[ohm]"\n1000,500,-1\n2000,400,-2\n', encoding="utf-8"
+    )
+    spec = keysight.read(path)
+    assert_allclose(spec.f, [1000.0, 2000.0])
+    assert_allclose(spec.z.real, [0.5, 0.4])
+    assert_allclose(spec.z.imag, [-1.0, -2.0])

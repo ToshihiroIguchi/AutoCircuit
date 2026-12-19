@@ -98,7 +98,7 @@ def test_c4_a_spectrum_that_needs_nothing_takes_the_old_path() -> None:
 
 
 def test_c4_the_untriggered_choice_is_still_reported() -> None:
-    """"Nothing was added" is a claim about the diffusion elements, not silence about them.
+    """ "Nothing was added" is a claim about the diffusion elements, not silence about them.
 
     The defect being repaired is that the old default said nothing. A derived pool that adds
     nothing and *also* says nothing has reproduced it exactly.
