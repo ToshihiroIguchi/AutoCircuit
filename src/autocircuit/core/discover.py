@@ -1755,7 +1755,7 @@ class _Evaluator:
             )
         except (ValueError, CircuitError, np.linalg.LinAlgError):
             return None
-        if not math.isfinite(result.statistics.aicc):
+        if not _is_scored(result):
             return None
         return Candidate(circuit, result, generation)
 
@@ -1946,7 +1946,7 @@ def _evolve_one(
         except (ValueError, CircuitError, np.linalg.LinAlgError):
             polished = None
         else:
-            if not math.isfinite(polished.statistics.aicc):
+            if not _is_scored(polished):
                 polished = None
 
     close_enough = (
@@ -1974,7 +1974,7 @@ def _evolve_one(
         except (ValueError, CircuitError, np.linalg.LinAlgError):
             searched = None
         else:
-            if not math.isfinite(searched.statistics.aicc):
+            if not _is_scored(searched):
                 searched = None
 
     return (
@@ -2005,6 +2005,15 @@ def _same_response(a: Candidate, b: Candidate) -> bool:
     if not np.all(magnitude > 0.0):
         return False
     return bool(np.max(np.abs(za - zb) / magnitude) <= EQUIVALENCE_RTOL)
+
+
+def _is_scored(result: FitResult) -> bool:
+    """Whether a fit is usable at all, which an *exact* one is.
+
+    SSR == 0 is reachable on noise-free data and scores an AICc of ``-inf``. Asking for a finite
+    AICc therefore threw away precisely the right circuit. NaN and ``+inf`` still fail.
+    """
+    return result.statistics.aicc < math.inf
 
 
 def _score_key(candidate: Candidate, criterion: Criterion) -> float:
@@ -3562,11 +3571,12 @@ def _screening_score(
     expensive part of a full fit is the Jacobian, which only the uncertainties -- and WAIC --
     require. See :data:`SCREENING_FALLBACK` for the two that cannot be answered here.
     """
-    if not math.isfinite(cost) or cost <= 0.0 or n_data - n_params - 1 <= 0:
+    if not math.isfinite(cost) or cost < 0.0 or n_data - n_params - 1 <= 0:
         return math.inf
     name = criterion if criterion in ("aic", "aicc", "bic", "caic", "hqc") else SCREENING_FALLBACK
     value = information_criteria(cost, n_data, n_params)[name]
-    return value if math.isfinite(value) else math.inf
+    # An exact fit scores -inf, the best rank there is; only NaN has to be mapped out of the way.
+    return math.inf if math.isnan(value) else value
 
 
 class Ranked[T](NamedTuple):
@@ -3718,9 +3728,8 @@ def _refit_order(
         by_params.setdefault(candidate.circuit.n_params, []).append(candidate)
 
     def key(candidate: Candidate) -> tuple[float, float, str]:
-        score = candidate.score(criterion)
         return (
-            score if math.isfinite(score) else math.inf,
+            _score_key(candidate, criterion),
             candidate.result.statistics.ssr,
             candidate.circuit.canonical_form(),
         )
@@ -3757,7 +3766,7 @@ def _shortlist_candidates(
                 candidate,
             )
             for candidate in alive
-            if math.isfinite(candidate.score(criterion))
+            if _score_key(candidate, criterion) < math.inf
         ],
         n_refine,
     )
@@ -3773,7 +3782,7 @@ def _full_fit(
         )
     except (ValueError, CircuitError, np.linalg.LinAlgError):
         return None
-    return result if math.isfinite(result.statistics.aicc) else None
+    return result if _is_scored(result) else None
 
 
 def run_screen(
@@ -4577,7 +4586,7 @@ def _breeding_pool(
     ranked = sorted(
         alive,
         key=lambda c: (
-            c.score(criterion) if math.isfinite(c.score(criterion)) else math.inf,
+            _score_key(c, criterion),
             # Ties are the normal case rather than a rarity -- an exact reparameterisation is a
             # tie -- so which of two equal candidates gets to breed must not depend on the order
             # the archive happened to be built in (docs/EVOLVE_SEARCH_PLAN.md section 3.2.1).
