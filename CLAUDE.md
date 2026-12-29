@@ -1265,6 +1265,22 @@ static-site Web UI running the same core via WASM (Pyodide).
     two-sided binomial `benchmarks/screening_round/arms.py::_sign_test` already used, factored out
     for reuse rather than re-derived.
 
+27. `docs/VARPRO_PLAN.md` — eliminating one impedance scale per root child by linear least squares
+    (every subtree is homogeneous in its scale, so this applies to every topology). **Measured
+    2026-12-29, nothing shipped, `core/` unchanged.** Tier 1 **fails twice**: V3, then V9 on fresh
+    seeds with a corrected bar and a tuned abandon factor — 0.87x the CPU time, but two
+    low-complexity circuits vanish from the front on every `mw2` seed, because a parallel root is
+    solved on the admittance and a poor fit is therefore scored far too harshly (§10.1). Tier 2
+    (arm D) passes end to end (0.24x the tier-2 time), on the uniqueness warning and under Pyodide,
+    all at `modulus`, and **fails under `unit`, `proportional` and `auto`** (§9). A `modulus`-only
+    version was then built into the core, confirmed end to end on fresh seeds (V11), and **reverted
+    because V12 failed** (§12): resonator circuits, where five restarts agree on a wrong basin and
+    nothing warns — on `srf3` the true topology came back at 1500x its cost. The implementation is
+    kept as `benchmarks/speedup/varpro_core.patch`. Cutting the refit budget
+    *without* elimination fails: on all 9 losses the restarts agreed on a wrong basin. §6.1 is worth
+    reading on its own: the shipped screen can mis-score a near-tied competitor 500x, so a "correct"
+    recommendation can be luck.
+
 Update these when decisions change.
 
 ## Stack and conventions

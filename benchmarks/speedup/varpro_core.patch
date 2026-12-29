@@ -1,0 +1,790 @@
+diff --git a/src/autocircuit/core/discover.py b/src/autocircuit/core/discover.py
+index ce17dfe..e4151b7 100644
+--- a/src/autocircuit/core/discover.py
++++ b/src/autocircuit/core/discover.py
+@@ -80,7 +80,7 @@ from .enumerate import (
+     is_plausible_node,  # noqa: F401
+     skeleton_placements,
+ )
+-from .fit import PUBLISH_LOCAL, SCREEN_LOCAL, FitContext, FitResult, Weighting, fit, screen
++from .fit import PUBLISH_LOCAL, SCREEN_LOCAL, FitContext, FitResult, Weighting, fit, refit, screen
+ from .spectrum import Spectrum
+ from .stats import (
+     CRITERIA,
+@@ -176,7 +176,7 @@ ABANDON_FACTOR = 100.0
+ #: those equivalents are precisely what the report exists to surface.
+ PERFECT_COST = 1e-9
+ 
+-#: Default number of candidates refitted at full budget, per mode.
++#: Default number of candidates refitted in tier 2, per mode.
+ #:
+ #: One value for all three since both searches now shortlist by :func:`_quota_by_size`. The old
+ #: split -- 8 for the genetic search against 30 for the exhaustive one -- was justified by the
+@@ -197,7 +197,7 @@ PERFECT_COST = 1e-9
+ #: difference that cannot appear on the pools it matters for.
+ REFINE_DEFAULT = {"evolve": 30, "exhaustive": 30, "auto": 30}
+ 
+-#: Every candidate within this factor of the best screening cost is refitted at full budget,
++#: Every candidate within this factor of the best screening cost is refitted in tier 2,
+ #: on top of the ``n_refine`` best. A sloppy screen must not be able to drop a near-tie.
+ REFINE_COST_FACTOR = 10.0
+ 
+@@ -1632,7 +1632,7 @@ class _Evaluator:
+     which parent happened to propose it first.
+ 
+     Both stages are tier 1 and neither is publishable: nothing this class returns reaches the
+-    user without ``_refine`` fitting it again at full budget.
++    user without ``_refine`` fitting it again in tier 2.
+     """
+ 
+     spectrum: Spectrum
+@@ -1775,8 +1775,8 @@ class _Evaluator:
+         sees the cache and ``best_cost`` as of the *start* of the generation rather than the
+         update-as-you-go ordering :meth:`evaluate` gives them. That is the same staleness
+         :func:`_screen_parallel` already accepts within one chunk, and for the same reason it
+-        cannot change which fit is ultimately reported: tier 2 always refits the shortlist at
+-        full budget regardless of which tier-1 path a topology took. It can change which
++        cannot change which fit is ultimately reported: tier 2 always refits the shortlist
++        regardless of which tier-1 path a topology took. It can change which
+         topologies *reach* the shortlist, which is exactly what X6
+         (``docs/TOPOLOGY_6PLUS_PLAN.md`` section 5) exists to measure.
+ 
+@@ -2185,7 +2185,7 @@ def discover(
+             polish may land and still skip the global stage (genetic search only); zero turns
+             parameter inheritance off. See :data:`WARM_ACCEPT_FACTOR`.
+         final_restarts: Restart count for the final refit of the reported candidates.
+-        n_refine: Refit budget for the full-budget second tier. In **both** searches it is a
++        n_refine: Refit budget for the second tier. In **both** searches it is a
+             *total* that is split into a quota per parameter count, so that a wide slice of the
+             Pareto front is reached rather than a cluster at one end; see :func:`_quota_by_size`.
+             :data:`REFINE_DEFAULT` holds
+@@ -3208,7 +3208,7 @@ def _evolve(
+ 
+         # Only refitted candidates are reported, which is the rule SCREEN_POPSIZE states and the
+         # rule `_exhaustive` has always followed: every number that reaches the user comes from
+-        # the full-budget refit. [measured, docs/EVOLVE_SEARCH_PLAN.md section 1.4] This search
++        # the tier-2 refit. [measured, docs/EVOLVE_SEARCH_PLAN.md section 1.4] This search
+         # used to merge the unrefitted archive back in -- `_unique_best(refined + alive)` -- and
+         # 82% of the Pareto rows it reported then carried screening-grade chi-squareds, standard
+         # errors and therefore "free?" marks, with nothing in the report able to say which rows
+@@ -3237,7 +3237,7 @@ def _evolve(
+             while True:
+                 shortlist_total = refit_batch.total
+                 # The first batch is always attempted: a report with no rows in it cannot be
+-                # read at all, and one full-budget fit is the least that can honestly be
++                # read at all, and one tier-2 fit is the least that can honestly be
+                 # published. Every batch after it answers to the clock.
+                 if attempted and deadline is not None and time.perf_counter() > deadline:
+                     refined = refit_batch.done
+@@ -3256,7 +3256,7 @@ def _evolve(
+                 refit_batch = refit_plan_.send(refit_outcomes)
+         except StopIteration as refit_done:
+             refined = refit_done.value
+-    # Tier 2 is authoritative even when it scores worse than the reduced fit did: a full-budget
++    # Tier 2 is authoritative even when it scores worse than the reduced fit did: a tier-2
+     # refit that lands in a different basin is the better estimate of that topology, and keeping
+     # whichever number happened to be smaller would be picking the fit by its answer.
+     refined = _unique_best(refined, criterion)
+@@ -3570,7 +3570,7 @@ def _screening_score(
+ 
+ 
+ class Ranked[T](NamedTuple):
+-    """One candidate for a full-budget refit, reduced to what the quota rule needs.
++    """One candidate for a tier-2 refit, reduced to what the quota rule needs.
+ 
+     ``payload`` is whatever the caller wants back -- a topology string for the exhaustive
+     stage's screen, a :class:`Candidate` for the genetic search's archive.
+@@ -3663,7 +3663,7 @@ def _shortlist(
+     n_data: int,
+     criterion: Criterion = DEFAULT_CRITERION,
+ ) -> list[str]:
+-    """The screened candidates worth a full-budget refit, as topology strings.
++    """The screened candidates worth a tier-2 refit, as topology strings.
+ 
+     Tier 1's half of :func:`_quota_by_size`, which holds the rule and the reasons for it. All
+     this adds is what a *screen* has to rank by: the cost is a raw weighted SSR with no
+@@ -3692,7 +3692,7 @@ def _refit_order(
+ ) -> list[Candidate]:
+     """The shortlist in the order a *bounded* tier 2 should walk it: best of every bucket first.
+ 
+-    :func:`_quota_by_size` chooses *which* candidates are worth a full-budget refit and says
++    :func:`_quota_by_size` chooses *which* candidates are worth a tier-2 refit and says
+     nothing about the order, because the exhaustive stage refits all of them. The genetic
+     search's tier 2 does not: it answers to a deadline (:data:`REFIT_HEADROOM`) and stops
+     wherever it has got to, so for that caller the order decides what is reported.
+@@ -3736,7 +3736,7 @@ def _refit_order(
+ def _shortlist_candidates(
+     alive: Sequence[Candidate], n_refine: int, criterion: Criterion = DEFAULT_CRITERION
+ ) -> list[Candidate]:
+-    """The genetic search's archive reduced to what is worth a full-budget refit.
++    """The genetic search's archive reduced to what is worth a tier-2 refit.
+ 
+     The same rule as :func:`_shortlist` and deliberately so, but the inputs are better: these
+     candidates were fitted, so the score is the chosen criterion computed from a real covariance
+@@ -3744,7 +3744,7 @@ def _shortlist_candidates(
+     reads is the fit's own weighted SSR.
+ 
+     The budget behind those numbers is still the reduced search budget, which is exactly why
+-    this selects rather than reports. What comes back gets refitted at full budget, and only
++    this selects rather than reports. What comes back gets refitted in tier 2, and only
+     that is published -- see :func:`_evolve`.
+     """
+     return _quota_by_size(
+@@ -3766,14 +3766,15 @@ def _shortlist_candidates(
+ def _full_fit(
+     text: str, spectrum: Spectrum, weighting: Weighting, restarts: int, seed: int
+ ) -> FitResult | None:
+-    """One full-budget fit, or None if the circuit could not be fitted at all."""
++    """One tier-2 fit (:func:`~autocircuit.core.fit.refit`), or None if it could not be done."""
+     try:
+-        result = fit(
++        result = refit(
+             Circuit.parse(text), spectrum, weighting=weighting, restarts=restarts, seed=seed
+         )
+     except (ValueError, CircuitError, np.linalg.LinAlgError):
+         return None
+-    return result if math.isfinite(result.statistics.aicc) else None
++    # An exact fit (SSR == 0) scores -inf and is kept; NaN and +inf are not (both compare False).
++    return result if result.statistics.aicc < math.inf else None
+ 
+ 
+ def run_screen(
+@@ -3837,7 +3838,7 @@ def _refit_worker(task: tuple[str, int, int]) -> dict[str, Any] | None:
+ 
+ 
+ class RefitTask(NamedTuple):
+-    """One tier-2 job: a topology, and the full-budget fit settings to run it with."""
++    """One tier-2 job: a topology, and the tier-2 fit settings to run it with."""
+ 
+     text: str
+     restarts: int
+@@ -3882,7 +3883,7 @@ def refit_plan(
+     and returns the scored :class:`Candidate` list the report is built from.
+ 
+     The reason this exists is the same as for the screen: the decisions must have exactly one
+-    implementation. Which topologies are worth a full-budget refit is :func:`_shortlist`, and
++    implementation. Which topologies are worth a tier-2 refit is :func:`_shortlist`, and
+     gate G1 rests on its per-parameter-count quota; what happens to a topology that cannot be
+     fitted, and the ordering of what comes out, are decisions too. A browser driving this from
+     JavaScript fans out the fits and nothing else.
+@@ -3935,7 +3936,7 @@ def _refit_shortlist(
+     executor: multiprocessing.pool.Pool | None = None,
+     criterion: Criterion = DEFAULT_CRITERION,
+ ) -> list[Candidate]:
+-    """Tier 2: refit the shortlist at full budget. Only these numbers are ever reported.
++    """Tier 2: refit the shortlist. Only these numbers are ever reported.
+ 
+     A thin driver over :func:`refit_plan`, exactly as :func:`_screen_parallel` is over
+     :func:`screen_plan`: it runs the fits and holds no opinion about which ones to run.
+@@ -4760,7 +4761,7 @@ def _refine(
+     executor: multiprocessing.pool.Pool | None = None,
+     workers: int = 1,
+ ) -> tuple[list[Candidate], int]:
+-    """Refit the shortlist at full budget, since the search used a reduced one.
++    """Refit the shortlist in tier 2, since the search used a reduced budget.
+ 
+     Returns the refitted candidates and **how many of the shortlist were attempted**, which is
+     not the same number: a topology that cannot be fitted at all is dropped rather than
+@@ -4782,7 +4783,7 @@ def _refine(
+ 
+     ``executor`` parallelises this tier exactly as :func:`_refit_shortlist` already does for the
+     exhaustive stage's tier 2 -- unlike the generation loop in :meth:`_Evaluator.evaluate_all`,
+-    each candidate here is an independent full-budget fit with nothing cached between them, so
++    each candidate here is an independent tier-2 fit with nothing cached between them, so
+     there is no staleness to accept. The only thing that moves is the deadline check's
+     granularity, from one candidate to one batch of ``workers``, the same trade
+     :func:`_grow_all` already makes per level.
+@@ -4794,7 +4795,7 @@ def _refine(
+     i = 0
+     while i < len(ordered):
+         # The first batch is always attempted: a report with no rows in it cannot be read at
+-        # all, and one full-budget fit is the least that can honestly be published. Every batch
++        # all, and one tier-2 fit is the least that can honestly be published. Every batch
+         # after it answers to the clock.
+         if attempted and deadline is not None and time.perf_counter() > deadline:
+             break
+diff --git a/src/autocircuit/core/elimination.py b/src/autocircuit/core/elimination.py
+new file mode 100644
+index 0000000..7214fac
+--- /dev/null
++++ b/src/autocircuit/core/elimination.py
+@@ -0,0 +1,191 @@
++"""Scale elimination (variable projection) for the global stage of a fit.
++
++Impedance is homogeneous: multiplying every R, L, A, ... of a subtree by ``s`` and dividing every
++C, Q by ``s`` multiplies the subtree's impedance by ``s`` and leaves every time constant alone. So
++every child of the root carries exactly one linear parameter, its impedance scale:
++
++* series root: ``Z = sum_k c_k * phi_k`` -- linear in ``c_k >= 0``;
++* parallel root: ``Y = sum_k c_k * psi_k`` -- linear in ``c_k >= 0``. The least squares is solved
++  on the admittance with weights ``w * |Z_data|^2`` and the candidate is then **scored on the true
++  Z cost**.
++
++One *gauge* leaf per root child (its first leaf) has its magnitude parameter pinned at the centre
++of its box, differential evolution searches the remaining parameters, the ``c_k`` come from a
++batched active-set non-negative least squares over the population, and the result is mapped back
++to natural parameters. The caller polishes it in the full space, so reported numbers come from the
++ordinary machinery.
++
++Two limitations. The admittance weighting matches the impedance cost only when the model is close
++to the data, so **a poor fit at a parallel root is scored too harshly**
++(``docs/VARPRO_PLAN.md`` section 10.1). And the NNLS is a heuristic that **never re-adds a dropped
++variable**, so it need not reach the KKT point.
++
++Convention relied on: the **first parameter of every element is its magnitude parameter**, and
++the elements in :data:`INVERSE_CODES` are those whose magnitude scales inversely. A test checks
++this over the whole element registry.
++"""
++
++from __future__ import annotations
++
++import math
++from typing import TYPE_CHECKING
++
++import numpy as np
++from numpy.typing import NDArray
++
++from . import elements
++from .circuit import ElementNode, Node, Parallel, _evaluate
++from .de import de_best1bin
++
++if TYPE_CHECKING:  # ``fit`` imports this module
++    from .fit import _Problem
++
++Float = NDArray[np.float64]
++
++#: Elements whose magnitude parameter divides (rather than multiplies) the impedance.
++INVERSE_CODES = frozenset({"C", "CPE"})
++
++#: Cost of a candidate the elimination cannot score.
++_PENALTY = 1e30
++
++#: Decades by which a branch with a zero coefficient is pushed out of the way before clipping.
++_ABSENT_DECADES = 12.0
++
++
++def _leaf_starts(node: Node, start: int, out: list[tuple[str, int]]) -> int:
++    """Append ``(code, first parameter index)`` for every leaf; return the next free index."""
++    if isinstance(node, ElementNode):
++        out.append((node.code, start))
++        return start + elements.get(node.code).n_params
++    for child in node.children:
++        start = _leaf_starts(child, start, out)
++    return start
++
++
++def nnls_batch(gram: Float, rhs: Float) -> Float:
++    """Heuristic batched active-set NNLS from the normal equations.
++
++    ``gram`` is ``(S, K, K)``, ``rhs`` is ``(S, K)``. Every variable starts active; each round
++    drops all variables whose unconstrained solution is non-positive and solves again. A dropped
++    variable is never re-added. Inactive variables are exactly zero in the result.
++    """
++    batch, k = rhs.shape
++    active = np.ones((batch, k), dtype=bool)
++    coef = np.zeros((batch, k))
++    diag = np.arange(k)
++    for _ in range(k):
++        matrix = gram * active[:, :, None] * active[:, None, :]
++        matrix[:, diag, diag] += np.where(active, 1e-13, 1.0)
++        try:
++            coef = np.linalg.solve(matrix, (rhs * active)[:, :, None])[:, :, 0]
++        except np.linalg.LinAlgError:
++            matrix[:, diag, diag] += 1e-10
++            coef = np.linalg.solve(matrix, (rhs * active)[:, :, None])[:, :, 0]
++        bad = active & (coef <= 0)
++        if not bad.any():
++            break
++        active &= ~bad
++    return np.where(active & (coef > 0), coef, 0.0)
++
++
++class ReducedProblem:
++    """The scale-eliminated problem built on a :class:`~autocircuit.core.fit._Problem`."""
++
++    def __init__(self, problem: _Problem) -> None:
++        if problem.fixed:
++            raise ValueError("scale elimination does not support fixed parameters")
++        self.problem = problem
++        root = problem.circuit.root
++        self.parallel = isinstance(root, Parallel)
++        self.children: list[Node] = [root] if isinstance(root, ElementNode) else list(root.children)
++        self.starts: list[int] = []
++        self.leaves: list[list[tuple[str, int]]] = []
++        index = 0
++        for child in self.children:
++            self.starts.append(index)
++            found: list[tuple[str, int]] = []
++            index = _leaf_starts(child, index, found)
++            self.leaves.append(found)
++        gauge = {found[0][1] for found in self.leaves}
++        self.free = np.array([j for j in range(problem.lower_x.size) if j not in gauge], dtype=int)
++        self.mid = 0.5 * (problem.lower_x + problem.upper_x)
++        self.omega = problem.omega[None, :]
++        z = problem.z_data
++        self.target = 1.0 / z if self.parallel else z
++        scale: Float | float = np.abs(z) ** 2 if self.parallel else 1.0
++        self.w_re = problem.w_re * scale
++        self.w_im = problem.w_im * scale
++        self.rhs = np.concatenate([self.target.real * self.w_re, self.target.imag * self.w_im])
++
++    def solve(self, xs: Float) -> tuple[Float, Float, Float]:
++        """Score a population ``(n_free_shape, S)``.
++
++        Returns ``(cost (S,), coefficients (S, K), gauged full search vectors (n_params, S))``.
++        A coefficient is the impedance scale (series root) or admittance scale (parallel root).
++        """
++        batch = xs.shape[1]
++        x = np.repeat(self.mid[:, None], batch, axis=1)
++        x[self.free] = xs
++        values = np.where(self.problem.log_mask[:, None], 10.0**x, x)
++        with np.errstate(all="ignore"):
++            phi = np.stack(
++                [
++                    np.broadcast_to(
++                        _evaluate(child, self.omega, values[:, :, None], [start]),
++                        (batch, self.omega.size),
++                    )
++                    for child, start in zip(self.children, self.starts, strict=True)
++                ],
++                axis=1,
++            )
++            if self.parallel:
++                phi = 1.0 / phi
++            design = np.concatenate([phi.real * self.w_re, phi.imag * self.w_im], axis=2)
++            norm = np.sqrt((design * design).sum(axis=2))
++            ok = np.isfinite(norm).all(axis=1) & (norm > 0).all(axis=1)
++            design = np.where(ok[:, None, None], design / norm[:, :, None], 0.0)
++            coef = nnls_batch(design @ design.transpose(0, 2, 1), design @ self.rhs)
++            fitted = (coef[:, None, :] @ design)[:, 0]
++            coef = np.where(ok[:, None], coef / norm, 0.0)
++            if self.parallel:
++                admittance = (coef[:, None, :] @ np.where(ok[:, None, None], phi, 0.0))[:, 0]
++                diff = 1.0 / admittance - self.problem.z_data
++                cost = (
++                    (diff.real * self.problem.w_re) ** 2 + (diff.imag * self.problem.w_im) ** 2
++                ).sum(axis=1)
++            else:
++                cost = ((fitted - self.rhs) ** 2).sum(axis=1)
++        return np.where(ok & np.isfinite(cost), cost, _PENALTY), coef, x
++
++    def cost(self, xs: Float, /) -> Float:
++        return self.solve(xs)[0]
++
++    def full(self, shape_x: Float) -> Float:
++        """Map one shape vector back to a full search vector, clipped to the problem's box."""
++        _, coef, x = self.solve(np.asarray(shape_x, dtype=np.float64).reshape(self.free.size, 1))
++        out = x[:, 0].copy()
++        for k, leaves in enumerate(self.leaves):
++            scale = float(coef[0, k])
++            if self.parallel and scale > 0:
++                scale = 1.0 / scale  # admittance scale -> impedance scale
++            if scale > 0 and math.isfinite(scale):
++                decades = math.log10(scale)
++            else:  # zero coefficient: push the branch out of the circuit
++                decades = _ABSENT_DECADES if self.parallel else -_ABSENT_DECADES
++            for code, i in leaves:
++                out[i] += -decades if code in INVERSE_CODES else decades
++        return np.asarray(
++            np.clip(out, self.problem.lower_x, self.problem.upper_x), dtype=np.float64
++        )
++
++
++def eliminated_global_stage(
++    problem: _Problem, *, seed: int, popsize: int, maxiter: int, tol: float
++) -> Float:
++    """The scale-eliminated counterpart of ``fit._global_stage``; returns a full search vector."""
++    reduced = ReducedProblem(problem)
++    if reduced.free.size == 0:
++        return reduced.full(np.zeros(0))
++    bounds = [(problem.lower_x[i], problem.upper_x[i]) for i in reduced.free]
++    best = de_best1bin(reduced.cost, bounds, seed=seed, popsize=popsize, maxiter=maxiter, tol=tol)
++    return reduced.full(best)
+diff --git a/src/autocircuit/core/fit.py b/src/autocircuit/core/fit.py
+index 50de5c4..821f27b 100644
+--- a/src/autocircuit/core/fit.py
++++ b/src/autocircuit/core/fit.py
+@@ -32,6 +32,7 @@ from scipy.optimize import OptimizeResult, differential_evolution, least_squares
+ from .circuit import Circuit
+ from .de import de_best1bin
+ from .elements import BoundsContext
++from .elimination import eliminated_global_stage
+ from .noise import resolve_weights
+ from .spectrum import Spectrum
+ from .stats import Statistics, compute_statistics
+@@ -57,6 +58,14 @@ _PENALTY = 1e30
+ #: Relative spread across restarts above which parameters are called non-reproducible.
+ _RESTART_SPREAD_WARNING = 0.05
+ 
++#: :func:`refit` stage budgets (differential-evolution settings). Stage 1 is the screening budget,
++#: stage 2 the publication budget that :func:`fit` defaults to.
++_REFIT_SCREEN_STAGE: dict[str, Any] = {"popsize": 8, "maxiter": 40, "tol": 1e-4}
++_REFIT_PUBLISH_STAGE: dict[str, Any] = {"popsize": 20, "maxiter": 400, "tol": 1e-8}
++
++#: A :func:`refit` restart within this factor of the best one agrees with it.
++_REFIT_AGREEMENT = 1.01
++
+ #: Version of :meth:`FitResult.to_wire`. A worker and its orchestrator can be different builds
+ #: -- a browser tab holding an old Pyodide bundle, say -- and a silently mismatched payload
+ #: would surface as a wrong report rather than as an error.
+@@ -643,7 +652,6 @@ def fit(
+         x0_user = np.clip(problem.to_x(template), problem.lower_x, problem.upper_x)
+ 
+     solutions: list[tuple[float, Float, OptimizeResult]] = []
+-    messages: list[str] = []
+     n_restarts = max(1, restarts) if global_search else 1
+ 
+     for attempt in range(n_restarts):
+@@ -661,21 +669,38 @@ def fit(
+         else:
+             assert x0_user is not None
+             x_start = x0_user
+-        x_start = problem.canonicalize(x_start)
+-        solution = least_squares(
+-            problem.residuals,
+-            x_start,
+-            bounds=(problem.lower_x, problem.upper_x),
+-            method="trf",
+-            xtol=local.xtol,
+-            ftol=local.ftol,
+-            gtol=local.gtol,
+-            max_nfev=local.max_nfev,
+-        )
+-        solutions.append((float(np.dot(solution.fun, solution.fun)), solution.x, solution))
+-        messages.append(solution.message)
++        solutions.append(_polish(problem, x_start, local))
+ 
+     solutions.sort(key=lambda item: item[0])
++    return _build_result(problem, solutions, fixed=dict(fixed or {}), started=started)
++
++
++def _polish(
++    problem: _Problem, x_start: Float, local: LocalBudget
++) -> tuple[float, Float, OptimizeResult]:
++    """Trust-region polish of one starting point; ``(cost, x, solver result)``."""
++    solution = least_squares(
++        problem.residuals,
++        problem.canonicalize(x_start),
++        bounds=(problem.lower_x, problem.upper_x),
++        method="trf",
++        xtol=local.xtol,
++        ftol=local.ftol,
++        gtol=local.gtol,
++        max_nfev=local.max_nfev,
++    )
++    return float(np.dot(solution.fun, solution.fun)), solution.x, solution
++
++
++def _build_result(
++    problem: _Problem,
++    solutions: list[tuple[float, Float, OptimizeResult]],
++    *,
++    fixed: dict[str, float],
++    started: float,
++) -> FitResult:
++    """The :class:`FitResult` of polished restarts already sorted by cost, best first."""
++    circuit, spectrum = problem.circuit, problem.spectrum
+     best_cost, best_x, best = solutions[0]
+ 
+     spread = _restart_spread(problem, [x for _, x, _ in solutions], best_cost)
+@@ -697,23 +722,79 @@ def fit(
+     )
+     statistics = _expand_statistics(stats_free, circuit, problem)
+ 
++    n_restarts = len(solutions)
+     return FitResult(
+         circuit=circuit,
+         values=values,
+         z_model=z_model,
+         residuals=residuals,
+         statistics=statistics,
+-        weighting=weighting,
++        weighting=problem.weighting,
+         success=bool(best.success),
+-        message=messages[0] if len(messages) == 1 else f"best of {n_restarts} restarts",
++        message=str(best.message) if n_restarts == 1 else f"best of {n_restarts} restarts",
+         n_restarts=n_restarts,
+         relative_error=relative_error(z_model, spectrum),
+         restart_spread=spread,
+-        fixed=dict(fixed or {}),
++        fixed=fixed,
+         elapsed_s=time.perf_counter() - started,
+     )
+ 
+ 
++def refit(
++    circuit: Circuit | str,
++    spectrum: Spectrum,
++    *,
++    weighting: Weighting = "modulus",
++    restarts: int = 5,
++    seed: int = 0,
++) -> FitResult:
++    """The second-tier fit of discovery: :func:`fit` with a cheaper global stage.
++
++    Under ``modulus`` weighting this is arm D of ``docs/VARPRO_PLAN.md``: ``restarts`` global
++    searches with the impedance scales eliminated (:mod:`autocircuit.core.elimination`) at the
++    screening budget, seeds ``seed + i``; unless at least two of them land within 1% of the best,
++    ``restarts`` more at the publication budget, seeds ``seed + restarts + i``. Every restart ends
++    in the same full-space polish :func:`fit` uses, the best of all of them is reported, and
++    ``n_restarts`` and ``restart_spread`` cover all restarts run.
++
++    Every other weighting returns exactly :func:`fit`'s result: arm D was measured to fail its
++    bar under all three other weightings it was tried with (``docs/VARPRO_PLAN.md`` section 9,
++    gate V7). What it was measured to do under ``modulus`` is recorded in sections 6, 9 and 11.
++    """
++    if weighting != "modulus":
++        return fit(circuit, spectrum, weighting=weighting, restarts=restarts, seed=seed)
++
++    started = time.perf_counter()
++    if isinstance(circuit, str):
++        circuit = Circuit.parse(circuit)
++    problem = _Problem(circuit, spectrum, weighting, None, {}, None, 3.0, None)
++    n = max(1, restarts)
++
++    def stage(first_seed: int, budget: dict[str, Any]) -> list[tuple[float, Float, OptimizeResult]]:
++        found = [
++            _polish(
++                problem,
++                eliminated_global_stage(problem, seed=first_seed + i, **budget),
++                PUBLISH_LOCAL,
++            )
++            for i in range(n)
++        ]
++        found.sort(key=lambda item: item[0])
++        return found
++
++    solutions = stage(seed, _REFIT_SCREEN_STAGE)
++    if _needs_escalation([problem.cost(x) for _, x, _ in solutions]):
++        solutions += stage(seed + n, _REFIT_PUBLISH_STAGE)
++        solutions.sort(key=lambda item: item[0])  # stable: a tie goes to the first stage
++    return _build_result(problem, solutions, fixed={}, started=started)
++
++
++def _needs_escalation(costs: list[float]) -> bool:
++    """True unless at least two restarts land within 1% of the best."""
++    best = min(costs)
++    return sum(c <= _REFIT_AGREEMENT * best for c in costs) < 2 or not math.isfinite(best)
++
++
+ def screen(
+     circuit: Circuit | str,
+     spectrum: Spectrum,
+diff --git a/src/autocircuit/web/job.py b/src/autocircuit/web/job.py
+index 6ec1a0a..eafdbd8 100644
+--- a/src/autocircuit/web/job.py
++++ b/src/autocircuit/web/job.py
+@@ -9,7 +9,7 @@ answer with a number.
+ 
+ What this module deliberately does **not** contain is any decision. Which topologies exist,
+ where a level stops being affordable, what may then be claimed, which candidates earn a
+-full-budget refit, what each screen's early-abandon threshold is, and whether the search should
++tier-2 refit, what each screen's early-abandon threshold is, and whether the search should
+ fall back to a genetic search at all, all come from :mod:`autocircuit.core.discover` -- from
+ :func:`~autocircuit.core.discover.enumerate_candidates`,
+ :func:`~autocircuit.core.discover.screen_plan`, :func:`~autocircuit.core.discover.refit_plan`,
+diff --git a/tests/test_elimination.py b/tests/test_elimination.py
+new file mode 100644
+index 0000000..caa417d
+--- /dev/null
++++ b/tests/test_elimination.py
+@@ -0,0 +1,199 @@
++"""Tests for scale elimination (``core/elimination.py``) and the second-tier fit built on it."""
++
++from __future__ import annotations
++
++import json
++import math
++
++import numpy as np
++import pytest
++
++from autocircuit.core import elements
++from autocircuit.core import fit as fit_module
++from autocircuit.core.circuit import Circuit
++from autocircuit.core.discover import _full_fit
++from autocircuit.core.elimination import (
++    INVERSE_CODES,
++    ReducedProblem,
++    eliminated_global_stage,
++)
++from autocircuit.core.fit import FitResult, fit, refit
++from autocircuit.core.simulate import log_frequencies, simulate
++from autocircuit.core.spectrum import Spectrum
++
++SERIES = ("R1-p(R2,C1)", {"R1.R": 10.0, "R2.R": 100.0, "C1.C": 1e-6})
++PARALLEL = ("p(R1-L1,C1)", {"R1.R": 5.0, "L1.L": 1e-4, "C1.C": 1e-7})
++
++
++def _data(case: tuple[str, dict[str, float]], noise: float = 0.01) -> Spectrum:
++    text, values = case
++    return simulate(text, log_frequencies(1e1, 1e7, 8), values, noise=noise, seed=0)
++
++
++def _problem(text: str, spectrum: Spectrum) -> fit_module._Problem:
++    return fit_module._Problem(Circuit.parse(text), spectrum, "modulus", None, {}, None, 3.0, None)
++
++
++def _assert_same(a: FitResult, b: FitResult) -> None:
++    np.testing.assert_array_equal(a.values, b.values)
++    np.testing.assert_array_equal(a.residuals, b.residuals)
++    np.testing.assert_array_equal(a.statistics.stderr, b.statistics.stderr)
++    assert a.restart_spread == b.restart_spread
++    assert (a.n_restarts, a.message, a.success) == (b.n_restarts, b.message, b.success)
++
++
++@pytest.mark.parametrize("code", sorted(elements.REGISTRY))
++def test_element_is_homogeneous_in_its_first_parameter(code: str) -> None:
++    element = elements.REGISTRY[code]
++    assert element.params[0].log_scale
++    rng = np.random.default_rng(0)
++    omega = 2 * np.pi * np.logspace(-2, 7, 91)
++    for _ in range(50):
++        values = np.array(
++            [
++                10.0 ** rng.uniform(-6, 2) if spec.log_scale else rng.uniform(0.1, 0.9)
++                for spec in element.params
++            ]
++        )
++        s = 10.0 ** rng.uniform(-3, 3)
++        scaled = values.copy()
++        scaled[0] = values[0] / s if code in INVERSE_CODES else values[0] * s
++        expected = s * element.impedance(omega, values)
++        np.testing.assert_allclose(element.impedance(omega, scaled), expected, rtol=1e-9)
++
++
++@pytest.mark.parametrize(
++    ("text", "values"),
++    [
++        (
++            "R1-p(R2,C1)-p(R3,CPE1)",
++            {
++                "R1.R": 10.0,
++                "R2.R": 100.0,
++                "C1.C": 1e-6,
++                "R3.R": 1000.0,
++                "CPE1.Q": 1e-4,
++                "CPE1.n": 0.8,
++            },
++        ),
++        ("p(R1,C1,R2-L1)", {"R1.R": 1000.0, "C1.C": 1e-7, "R2.R": 50.0, "L1.L": 1e-3}),
++        (
++            "p(R1-p(R2,C1),C2-R3)",
++            {"R1.R": 100.0, "R2.R": 500.0, "C1.C": 1e-5, "C2.C": 1e-7, "R3.R": 30.0},
++        ),
++        ("R1", {"R1.R": 47.0}),
++    ],
++    ids=["series", "parallel", "nested", "single"],
++)
++def test_reduced_cost_equals_full_cost_after_mapping_back(
++    text: str, values: dict[str, float]
++) -> None:
++    spectrum = simulate(text, log_frequencies(1e-1, 1e6, 10), values, noise=0.01, seed=0)
++    problem = _problem(text, spectrum)
++    reduced = ReducedProblem(problem)
++    x = problem.to_x(Circuit.parse(text).values_array(values))
++    for leaves in reduced.leaves:  # rescale each child so its gauge sits at the box centre
++        code, gauge = leaves[0]
++        shift = reduced.mid[gauge] - x[gauge]
++        decades = -shift if code in INVERSE_CODES else shift
++        for leaf_code, i in leaves:
++            x[i] += -decades if leaf_code in INVERSE_CODES else decades
++    shape = x[reduced.free]
++    cost = float(reduced.cost(shape[:, None])[0])
++    mapped = reduced.full(shape)
++    assert np.all((mapped > problem.lower_x) & (mapped < problem.upper_x))
++    assert problem.cost(mapped) == pytest.approx(cost, rel=1e-6)
++
++
++@pytest.mark.parametrize("case", [SERIES, PARALLEL], ids=["series", "parallel"])
++def test_refit_recovers_a_known_circuit_and_matches_fit(
++    case: tuple[str, dict[str, float]],
++) -> None:
++    text, values = case
++    spectrum = _data(case)
++    result = refit(text, spectrum)
++    for name, value in values.items():
++        assert result.params[name] == pytest.approx(value, rel=0.05)
++    assert result.statistics.ssr == pytest.approx(fit(text, spectrum).statistics.ssr, rel=1e-6)
++    assert result.weighting == "modulus"
++
++
++@pytest.mark.parametrize("weighting", ["proportional", "unit", "auto"])
++def test_refit_is_fit_under_other_weightings(weighting: str) -> None:
++    spectrum = _data(SERIES)
++    _assert_same(
++        refit(SERIES[0], spectrum, weighting=weighting, restarts=2, seed=3),
++        fit(SERIES[0], spectrum, weighting=weighting, restarts=2, seed=3),
++    )
++
++
++def test_agreeing_restarts_do_not_escalate() -> None:
++    result = refit(SERIES[0], _data(SERIES), restarts=3)
++    assert result.n_restarts == 3
++    assert result.message == "best of 3 restarts"
++
++
++@pytest.mark.parametrize("restarts", [1, 3])
++def test_escalation_reports_every_restart(restarts: int, monkeypatch: pytest.MonkeyPatch) -> None:
++    seen: list[int] = []
++    real = fit_module._restart_spread
++
++    def spread(problem: fit_module._Problem, xs: list, best_cost: float) -> dict[str, float]:
++        seen.append(len(xs))
++        return real(problem, xs, best_cost)
++
++    monkeypatch.setattr(fit_module, "_restart_spread", spread)
++    if restarts > 1:  # one restart escalates on its own: it has nothing to agree with
++        monkeypatch.setattr(fit_module, "_needs_escalation", lambda costs: True)
++    result = refit(SERIES[0], _data(SERIES), restarts=restarts)
++    assert result.n_restarts == 2 * restarts
++    assert seen == [2 * restarts]
++    assert result.message == f"best of {2 * restarts} restarts"
++    assert result.restart_spread
++
++
++def test_escalation_predicate() -> None:
++    assert not fit_module._needs_escalation([1.0, 1.005, 2.0])
++    assert fit_module._needs_escalation([1.0, 1.02])
++    assert fit_module._needs_escalation([3.0])
++    assert fit_module._needs_escalation([math.inf, math.inf])
++
++
++@pytest.mark.parametrize(
++    ("data", "circuit"),
++    [
++        (("R1-C1", {"R1.R": 10.0, "C1.C": 1e-6}), "R1-L1"),
++        (("p(R1,L1)", {"R1.R": 100.0, "L1.L": 1e-4}), "p(R1,C1)"),
++    ],
++    ids=["series", "parallel"],
++)
++def test_zero_coefficient_branch_stays_inside_the_bounds(
++    data: tuple[str, dict[str, float]], circuit: str
++) -> None:
++    spectrum = _data(data, noise=0.0)
++    problem = _problem(circuit, spectrum)
++    reduced = ReducedProblem(problem)
++    assert reduced.free.size == 0
++    _, coef, _ = reduced.solve(np.zeros((0, 1)))
++    assert coef[0, 1] == 0.0
++    x = eliminated_global_stage(problem, seed=0, popsize=8, maxiter=5, tol=1e-4)
++    assert np.all(np.isfinite(x))
++    assert np.all((x >= problem.lower_x) & (x <= problem.upper_x))
++    assert np.all(np.isfinite(refit(circuit, spectrum, restarts=2).values))
++
++
++def test_refit_result_survives_the_wire() -> None:
++    result = refit(PARALLEL[0], _data(PARALLEL), restarts=1)
++    back = FitResult.from_wire(json.loads(json.dumps(result.to_wire())))
++    _assert_same(back, result)
++    assert back.circuit.to_string() == result.circuit.to_string()
++    assert back.statistics.ssr == result.statistics.ssr
++
++
++def test_an_exact_fit_is_not_dropped_by_discovery() -> None:
++    """Noise-free data can give SSR == 0 (AICc -inf), which tier 2 must keep."""
++    values = {"R1.R": 20.0, "R2.R": 1000.0, "C1.C": 1e-8}
++    spectrum = simulate("R1-p(R2,C1)", log_frequencies(1e1, 1e5, 2), values, noise=0.0, seed=0)
++    result = _full_fit("R1-p(R2,C1)", spectrum, "modulus", 5, 0)
++    assert result is not None
++    assert result.statistics.ssr < 1e-20
