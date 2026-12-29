@@ -946,7 +946,27 @@ static-site Web UI running the same core via WASM (Pyodide).
    `recommended()` sentence naming `unresolved`/`inside_band`/`outside_band` instead of always
    the first) is done; D2 (the genetic fallback running on the user's time budget instead of a
    trigger measured twice not to fire) is not. **E** profile/bootstrap intervals for the three
-   quantities the report decides on, not started. §5 lists what was considered and left out with
+   quantities the report decides on. **Gate E1 is run** (`benchmarks/uncertainty/coverage_e1.py`,
+   `IMPACT_PLAN.md` §7.1): the linearised 95% interval passes cleanly on all three `REFERENCES`
+   plus `par6`/`par7`/`ser6`/`ser7` — none of the CPE-bound or correlated-pair failure this
+   section expected — and fails catastrophically (27–61% and 58–97% coverage, not a marginal
+   miss) on `mix6`/`mix7`, by a different, unanticipated mechanism: a nested `R2,C2` pair and a
+   separate outer `p(R3,C3)` block become near-interchangeable (1.2–5.4% relative impedance
+   difference) because both truths' inner `p(R1,C1)` sub-block's corner frequency sits just above
+   the sweep's own bottom edge, and a noisy draw's global search lands in whichever of the two
+   basins fits that draw better — invisible to the within-fit restart-uniqueness check, since all
+   5 restarts of one fit converge to the *same* basin regardless of which one. Gate E2's
+   profile-likelihood design does not answer this failure mode, since profiling around a found
+   optimum cannot reveal a comparably-good distant basin it never visited; a from-scratch
+   parametric bootstrap might, untested. **[measured] The swap reaches `interpret()`'s own
+   relaxation report and is not cosmetic**: on a confirmed swapped-basin draw, the real
+   1.24%-share, 140 Hz relaxation is not reported as uncertain, it *disappears*, replaced by a
+   spurious 0.01%-share artefact three decades away in tau, unwarned — the exact kind of
+   over-claim this file's honesty section exists to catch. **[measured] Widening the sweep
+   window does not cleanly fix it** (30.0% → 58.3% → 15.6% → 57.8% coverage across four window
+   widths, non-monotonic), so that is not the mechanism a remedy should be built around; nothing
+   shipped, and a general detector is scoped like this repository's other multi-day algorithm
+   rounds, not a same-session patch. §5 lists what was considered and left out with
    the measured reason beside each, §8 gives the order D1 → B → (A, withdrawn) → C → E → D2, and
    §3 records the reversal of an earlier survey correction that had called activation energies
    in scope on geometry grounds alone — true as far as it went, but superseded by the scope

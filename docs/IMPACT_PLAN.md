@@ -8,7 +8,9 @@ passing, and then withdrawn on a scope decision (§3) — not reworded, not dele
 clearest record in this repository of a feature that worked and was still ruled out. C's own
 gates found something neither C nor B anticipated: item B's noise model, gated only on
 synthetic data, does not survive contact with a real spectrum (§4.3) — recorded there rather
-than smoothed into a passing number.** E and D2 remain plan only.
+than smoothed into a passing number.** E's gate E1 is run (§7.1): the linearised interval
+passes on 7 of 9 cases and fails on two by a basin-identity mechanism gate E2's
+profile-likelihood design does not answer, so nothing ships from E yet. D2 remains plan only.
 
 The question this plan answers is not "what is cheap" but "what would change the answer a
 non-expert gets". Every item below is ranked against `CLAUDE.md`'s three purpose sentences
@@ -722,6 +724,114 @@ Gate **E1 (measure the linearised one first)**: on the three `REFERENCES` and th
 every parameter. If it covers 90–98% everywhere, this item ships nothing except the
 measurement, recorded in this document. Gate **E2**: where E1 shows under-coverage, the profile
 interval covers 90–98% on the same draws and `recommended` on the 37-cell table is no worse.
+
+### 7.1 Gate E1, run — and it found a different failure than the one this section anticipated
+
+**[measured, 2026-09-19]** `benchmarks/uncertainty/coverage_e1.py`, all three `REFERENCES` and
+the six 6-/7-element `six_plus` truths (`par6`, `ser6`, `mix6`, `par7`, `ser7`, `mix7`), 200
+independent noisy draws each at 1% noise, the true topology fitted to every draw at `fit()`'s
+own production defaults (`restarts=5, popsize=20, weighting="modulus"`), 1800 fits, coverage of
+`fitted +/- 1.96 * stderr` against the true value, canonicalised with
+`Circuit.canonicalize_values` before comparison so a branch-permutation symmetry is not
+misread as a coverage failure. Wilson 95% CIs at `n=200` per (case, parameter) cell.
+
+**7 of 9 cases pass cleanly** — both other `REFERENCES`, the capacitor reference, and `par6`,
+`par7`, `ser6`, `ser7` all sit inside [90%, 98%] on every parameter, no cell's Wilson interval
+falling outside that band. That is not the failure this section expected (a CPE exponent near
+its bound, or a strongly correlated pair) — none of those cases contain a CPE at all, `R,C,L`
+only — and it is a real, clean pass, not a coincidence of one draw count: the worst margin
+(`Randles / C1.C` at 91.0% [86.2%, 94.2%]) still clears the band with the interval entirely
+inside it.
+
+**`mix6` and `mix7` fail catastrophically, not marginally**: `mix6`'s six parameters cover at
+27.5–61.5% (should be ~95%) and `mix7`'s at 58.0–97.0%, both far outside any interval-width
+correction could plausibly reach. Inspecting individual draws shows why: the fit is not
+imprecise, it is **frequently exact and wrong** — `chi2_reduced` on the order of `1e-4`
+(a near-perfect fit to the noisy data) while `R2.R`/`C2.C` land on the *true* `R3.R`/`C3.C`
+and vice versa. Both truths share the shape `p(p(R1,C1)-R2,C2)-p(R3,C3)[-R4]`: `R2,C2` is a
+pair nested one level inside the tree, `R3,C3` is a separate outer parallel block, and
+`canonicalize_values` correctly leaves them alone because they are not siblings — there is no
+tree symmetry here for it to fix. **[verified numerically]** swapping `(R2.R, C2.C)` with
+`(R3.R, C3.C)` in the *true* parameter set reproduces the true impedance to 1.2% median / 2.5%
+max relative error on `mix6`, 2.3% median / 5.4% max on `mix7` — comparable to the 1% noise
+itself — because both truths' `p(R1,C1)` sub-block has a corner frequency (0.0225 Hz / 0.0205
+Hz) sitting just above the sweep's own bottom edge (0.01 Hz), so it is in its capacitor-shorted
+regime across nearly the whole window and contributes almost nothing: the circuit the data
+actually constrains is close to the two-block form `p(R2,C2)-p(R3,C3)`, which **does** have the
+swap symmetry, approximately. A noise realisation pushes the global search into whichever of
+the two near-tied basins fits that draw's noise better, and **the within-fit restart-uniqueness
+check never sees it** — confirmed directly, `Statistics.warnings` is empty on every checked
+`mix6` draw, because all 5 restarts converge to the *same* basin for a given draw (the ambiguity
+is between draws, not within one fit's restarts, so `_restart_spread`'s cross-restart comparison
+has nothing to disagree about).
+
+**This is the same basin-lottery mechanism `docs/TOPOLOGY_6PLUS_PLAN.md` §2(a) named for tier-1
+screening, now found at the full publication budget, in `fit()` given the true topology with no
+search involved at all.** It is also a gap in this repository's own truth-admission screen
+(`benchmarks/six_plus/truths.py`'s four-part check): the per-parameter 10%-leverage bump tests
+one parameter at a time and cannot see a near-exact relabelling between two *different*
+parameters, so `mix6`/`mix7` passed admission while carrying this.
+
+**Consequence for gate E2 as designed:** a profile-likelihood interval is built by exploring the
+cost surface around the optimum a fit already landed in, so on a draw that landed in the wrong
+basin it would report a *tight, confident, wrong* interval — the same failure, dressed better.
+Gate E2's profile-likelihood design answers the failure this section anticipated (a CPE exponent
+near its bound, a correlated pair) and does not answer the one E1 actually found. A parametric
+bootstrap that **refits from scratch** per replicate (not a local perturbation) would likely
+surface this as a bimodal empirical distribution rather than a falsely tight interval, but that
+is a hypothesis, not a measurement — untested here and a candidate for whichever gate E2 becomes
+for this failure mode specifically, scoped separately from the CPE/correlation case the rest of
+this section still needs the profile interval for.
+
+**[measured] The mislabelling reaches `interpret()`'s own relaxation report, and it is not
+cosmetic.** `core/interpret.py`'s `_blocks()` finds relaxations by a structural pattern -- an
+`R` and a `C` as *direct* parallel siblings -- and sorts the result by `tau`, which is exactly
+the design that should make a pure branch-relabelling invisible to the reader (the same
+philosophy `Circuit.canonicalize_values` already relies on). It does not save this case, because
+the swap is not a relabelling of two structurally-equivalent siblings: `R2` sits nested one
+level inside a series branch, never a direct sibling of any capacitor, so `_blocks()` never
+treats `(R2, C2)` as a relaxation at all. On the true noise-free fit `interpret()` reports two
+relaxations, `R1|C1` at tau=7.06 s (98.8% share) and `R3|C3` at tau=1.13 ms, f_peak=140 Hz
+(1.24% share). Run on draw 0 -- a confirmed swapped-basin fit, `chi2_reduced` ~1e-4 -- `R1|C1`
+is essentially unchanged, but the reported `R3|C3` becomes tau=1.13e-7 s, f_peak=1.41 MHz,
+share=**0.01%**: the real 1.24%-share, 140 Hz relaxation is not reported as smaller or
+uncertain, it **disappears**, replaced by a spurious near-zero artefact three orders of
+magnitude away in tau, because the true relaxation's actual R*C now lives on the untracked
+`(R2, C2)` branch. No warning fires. This is squarely inside what the `interpret` objective
+promises (`CLAUDE.md`: "the number of relaxations the data can distinguish," "each block's
+share of the total polarisation") and squarely the kind of over-claim `CLAUDE.md`'s honesty
+section exists to catch.
+
+**[measured] Widening the sweep window does not cleanly fix it, so that is not the mechanism to
+build a remedy around.** The corner-frequency-near-the-window-edge observation above explains
+*why* the swap symmetry is this close (1–5%) at these specific tuned values, but is not, on its
+own, an actionable fix: re-simulating `mix6` with the window's bottom edge moved one decade
+below `f_min` (0.0225 Hz corner now comfortably mid-window) raised per-parameter coverage from
+30.0% to 58.3% over 20 draws, but two and four decades further (`f_min` / 100, `f_min` / 10000)
+gave 15.6% and 57.8% on 30 draws -- not monotonic, not close to fixed, and momentarily *worse*.
+`docs/TOPOLOGY_6PLUS_PLAN.md`'s window-asymptote finding (item (d) in its round-up) is therefore
+not the same mechanism as this one, or at least not simply so; treating "warn when a block's tau
+sits near the window edge" as the fix would be building on an unconfirmed hypothesis.
+
+**Recommendation, not a decision.** This is a real, narrow, confirmed gap in the `interpret`
+objective's honesty claim, specific to a topology shape (a nested `(R,C)` pair whose corner
+frequency happens to place it near-degenerate with a separate, unnested `(R,C)` block) that nothing
+currently detects or reports. A general fix -- distinguishing this from an ordinary well-identified
+fit without hand-coding this one swap -- is scoped like this repository's other multi-day
+algorithm rounds (`EVOLVE_SEARCH_PLAN.md`, the `TOPOLOGY_6PLUS_PLAN.md` X-series), not a
+same-session patch, and neither candidate tried here (profile likelihood, window widening)
+survived contact with a measurement. It is recorded here rather than built on: the next cheap
+step, if this is picked up, is determining whether the near-degeneracy is a property of this
+topology *shape* in general or an idiosyncrasy of these two hand-tuned truths' parameter values --
+which bears on `benchmarks/six_plus/truths.py`'s own admission screen (its per-parameter leverage
+bump cannot see a two-parameter swap either) before it bears on any change to shipped code.
+
+**Nothing ships from this pass.** The measurement is the result gate E1 asked for: the
+linearised interval passes cleanly on 7 of 9 cases including every `REFERENCES` entry, and fails
+by a basin-identity mechanism outside gate E2's current design on the remaining 2. The benchmark
+(`benchmarks/uncertainty/coverage_e1.py`, `analyze_e1.py`) and its full output
+(`benchmarks/uncertainty/coverage_e1_full.json`) stay in the tree as the reusable instrument,
+per this repository's standing precedent for measurement code regardless of ship verdict.
 
 ## 8. Order of work, and why
 
