@@ -476,7 +476,9 @@ def test_screening_score_charges_for_parameters() -> None:
         # ...and a genuinely better fit still wins despite costing more parameters.
         assert _screening_score(1e-6, 8, 140, name) < _screening_score(1e-3, 5, 140, name)
         # Degenerate inputs are ranked last rather than raising.
-        assert _screening_score(0.0, 5, 140, name) == float("inf")
+        assert _screening_score(-1.0, 5, 140, name) == float("inf")
+        # An exact fit is not degenerate: it is the best score there is.
+        assert _screening_score(0.0, 5, 140, name) == float("-inf")
         assert _screening_score(1e-3, 200, 140, name) == float("inf")
 
 

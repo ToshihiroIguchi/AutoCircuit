@@ -1,0 +1,23 @@
+Loading numpy
+Loaded numpy
+numpy already loaded from default channel
+Loading scipy
+Loaded scipy
+ser5:C1-R1-L1-p(R2,C2) fit   ssr pyodide 0.0128337 desktop 0.0128337 equal  0.95s (desktop 0.68s)
+ser5:C1-R1-L1-p(R2,C2) fit_d ssr pyodide 0.0128337 desktop 0.0128337 equal  0.08s (desktop 0.04s)
+par6:p(R1,C1)-p(R2,C2)-p(R3,C3) fit_d ssr pyodide 0.0163824 desktop 0.0163824 equal  0.42s (desktop 0.13s)
+par6:p(R1,C1)-p(R2,C2)-p(R3,C3) fit   ssr pyodide 0.0163824 desktop 0.0163824 equal  1.05s (desktop 0.49s)
+par6:p(p(R1,CPE1)-C1,R2-C2) fit   ssr pyodide 8.43743 desktop 8.43743 equal  1.11s (desktop 0.75s)
+par6:p(p(R1,CPE1)-C1,R2-C2) fit_d ssr pyodide 8.4374 desktop 8.4374 equal  0.23s (desktop 0.14s)
+ser6:p(L1-CPE1,R1,C1)-CPE2 fit_d ssr pyodide 0.0170036 desktop 0.0170036 equal  2.27s (desktop 14.88s)
+ser6:p(L1-CPE1,R1,C1)-CPE2 fit   ssr pyodide 0.0170036 desktop 0.0170036 equal  3.80s (desktop 13.21s)
+mix7:p(p(R1,C1)-R2,C2)-p(R3,C3)-R4 fit   ssr pyodide 0.0165629 desktop 0.0165629 equal  3.30s (desktop 1.40s)
+mix7:p(p(R1,C1)-R2,C2)-p(R3,C3)-R4 fit_d ssr pyodide 0.0165629 desktop 0.0165629 equal  0.27s (desktop 0.16s)
+randles:p(R1-CPE1,CPE2)-R2-CPE3 fit_d ssr pyodide 0.0127929 desktop 0.0127929 equal  0.60s (desktop 0.38s)
+randles:p(R1-CPE1,CPE2)-R2-CPE3 fit   ssr pyodide 0.0127929 desktop 0.0127929 equal  9.80s (desktop 6.27s)
+par6:p(p(R1-CPE1,CPE2)-CPE3,C1) fit   ssr pyodide 3.79106 desktop 3.79106 equal  6.39s (desktop 3.37s)
+par6:p(p(R1-CPE1,CPE2)-CPE3,C1) fit_d ssr pyodide 3.92801 desktop 3.92801 equal  9.31s (desktop 0.31s)
+mw6:p(R1,C1)-p(R2,C2)-p(R3,C3)-p(R4,C4)-p(R5,C5)-p(R6,C6) fit_d ssr pyodide 0.0203775 desktop 0.0203775 equal  0.59s (desktop 0.61s)
+mw6:p(R1,C1)-p(R2,C2)-p(R3,C3)-p(R4,C4)-p(R5,C5)-p(R6,C6) fit   ssr pyodide 0.0203775 desktop 0.0203775 equal  7.52s (desktop 3.75s)
+summed time: fit 33.9s, fit_d 13.8s, ratio 0.41
+V8: PASS  (no exception, fit_d ssr equal to 4 digits, time <= 0.50) []

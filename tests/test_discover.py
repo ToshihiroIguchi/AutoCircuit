@@ -19,6 +19,7 @@ import math
 import time
 
 import numpy as np
+import pytest
 
 # Private, and deliberately so: parameter inheritance is an internal of the genetic search
 # (step 3 of docs/EVOLVE_SEARCH_PLAN.md), and the tests below assert its rules directly
@@ -45,6 +46,7 @@ from autocircuit.core.discover import (
     _inherited_values,
     _refine,
     _refit_order,
+    _screening_score,
     crossover,
     discover,
     is_plausible,
@@ -1090,3 +1092,33 @@ def test_the_crowding_penalty_changes_which_parent_breeds_and_no_reported_number
     assert max(on) < 20, f"the crowding penalty left the crowded parent in charge ({on})"
 
     assert [crowded.score("aicc"), lonely.score("aicc")] == before
+
+
+@pytest.mark.parametrize("mode", ["exhaustive", "evolve"])
+def test_an_exact_fit_is_reported_and_recommended(mode: str) -> None:
+    """Noise-free data can give SSR == 0, whose score is ``-inf`` and must rank first."""
+    text = "R1-C1-L1"
+    values = {"R1.R": 0.01, "C1.C": 1e-6, "L1.L": 1e-9}
+    data = simulate(text, log_frequencies(1e3, 1e9, 2), values, noise=0.0, seed=0)
+    result = discover(
+        data,
+        pool=("R", "C", "L"),
+        mode=mode,
+        exhaustive_limit=3,
+        max_elements=3,
+        population=12,
+        generations=4,
+        seed=0,
+    )
+    truth = Circuit.parse(text).canonical_form()
+    assert result.recommended is not None
+    assert result.recommended.circuit.canonical_form() == truth
+    assert result.recommended.result.statistics.ssr == 0.0  # the case under test
+    assert result.summary()
+
+
+def test_screening_score_ranks_an_exact_fit_first() -> None:
+    assert _screening_score(0.0, 3, 40) == -math.inf
+    assert _screening_score(0.0, 3, 40) < _screening_score(1e-30, 3, 40)
+    assert _screening_score(math.inf, 3, 40) == math.inf
+    assert _screening_score(math.nan, 3, 40) == math.inf
