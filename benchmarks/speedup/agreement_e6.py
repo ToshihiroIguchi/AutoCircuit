@@ -143,7 +143,7 @@ def width() -> None:
     """R2: noise-free, one inductance moved, everything else at the truth."""
     from scipy.optimize import least_squares
 
-    factors = np.logspace(0.002, 1.5, 60)  # shift factor 1.005 to 32
+    factors = np.logspace(0.002, 1.5, 60)  # shift factor 1.005 to 32, in 6% steps
     print("R2  tank             Q      largest shift factor that still returns (min of up, down)")
     qs, widths = [], []
     for key in TANKS:

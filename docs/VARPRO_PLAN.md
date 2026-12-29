@@ -426,3 +426,27 @@ The hypothesis holds if that width falls as Q rises across the resonant truths (
 `core/noise.py`'s estimate from the spectrum, over 4. A detector is worth proposing if it catches at
 least 80% of positives and fires on at most 5% of correct fits. With fewer than 10 positives no
 verdict is given.
+
+### 13.1 E6 results [measured, 2026-12-29]: the shipped fitter does not have arm D's problem
+
+380 fits, `benchmarks/speedup/agreement_e6.py`.
+
+**R1. Agreement was wrong 7 times in 380, all on one circuit, and it is not a resonator.** On 18 of
+the 19 truths no fit was wrong in 360, including all 80 on the parallel-tank circuits that broke
+arm D. The exception is `LARGE2`, `R1-L1-p(CPE1,R2-Wo1)-p(R3,C1)`, already known here as a hard
+landscape: 12 of 20 wrong, 7 of them agreed, only 9 of 100 restarts reaching the truth. Its wrong
+fits cost about 2.4x to 3.6x the truth's, not orders of magnitude.
+The margin is thin on two circuits: a single restart reaches the truth 51 times in 100 on `srf2`
+and 41 on `srf2_close`, so five restarts are what protects them, and fewer would not.
+
+**R2. The hypothesis holds**, Spearman rho -0.91 over ten tanks: at Q = 9 to 14 an inductance can be
+off by 1.5x or more and the polish still returns; at Q above 120 it must be within 4 to 5% (the
+first pass used 6% steps and could not resolve this; a finer scan of those two tanks did). It explains
+the low per-restart rates above. It does not explain `LARGE2`.
+
+**R3. No verdict**: 7 positives, 10 required. For the record, the runs test caught 6 of 7 with no
+false alarm in 368 correct fits, and chi-squared against the noise estimate caught 7 of 7 with 5.7%
+false alarms (over the 5% bar). Both were seen on one circuit only.
+
+**Consequence.** Nothing to fix in the shipped fitter for resonators. Section 12's failure belongs
+to arm D: its small first stage gives up exactly the search effort these circuits need.

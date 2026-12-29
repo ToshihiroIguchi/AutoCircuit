@@ -1279,7 +1279,9 @@ static-site Web UI running the same core via WASM (Pyodide).
     kept as `benchmarks/speedup/varpro_core.patch`. Cutting the refit budget
     *without* elimination fails: on all 9 losses the restarts agreed on a wrong basin. §6.1 is worth
     reading on its own: the shipped screen can mis-score a near-tied competitor 500x, so a "correct"
-    recommendation can be luck.
+    recommendation can be luck. §13 asked whether the *shipped* `fit()` shares arm D's failure:
+    [measured] no, 0 of 360 fits wrong on 18 truths including every resonator; `LARGE2` alone is
+    12 of 20 wrong. Do not cut `restarts=5`: one restart finds `srf2_close` only 41% of the time.
 
 Update these when decisions change.
 
